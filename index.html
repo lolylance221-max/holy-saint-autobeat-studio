@@ -13,8 +13,8 @@
 <section class="record-card">
 <div class="section-heading"><div><p class="eyebrow">STEP 01</p><h2>Vocal recording</h2></div><span class="status-dot" id="recording-status">Ready</span></div>
 <div class="meter"><div id="input-meter"></div></div><div class="timer" id="timer">00:00</div>
-<div class="record-actions"><button class="record-button" id="record-button"><span></span> Start recording</button><button class="secondary-button" id="stop-button" disabled>Stop</button></div>
-<label class="secondary-button full-width import-audio" for="audio-file">Or import an existing vocal recording</label><input id="audio-file" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac" hidden>
+<div class="record-actions"><button class="record-button" id="record-button"><span></span> Record my song</button><button class="secondary-button" id="stop-button" disabled>Finish recording</button></div>
+<label class="secondary-button full-width import-audio" for="audio-file">Or upload a vocal recording</label><input id="audio-file" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac" hidden>
 <p class="hint" id="record-hint">Allow microphone access when your browser asks.</p>
 <div class="project-session">
 <label class="control-label" for="project-name">Project name</label>
@@ -106,10 +106,10 @@
 <a id="tuned-download" class="download-link" hidden>Download tuned vocal (WAV)</a>
 <p class="hint" id="tuning-note">This is an experimental pitch tuner, not studio-grade correction. Review the result for artifacts, especially with vibrato, harmonies or noisy recordings.</p>
 </section>
-<section class="analysis-card">
-<div class="section-heading"><div><p class="eyebrow">STEP 06</p><h2>Automatic song mixing</h2></div><span class="status-dot" id="mix-status">Ready</span></div>
-<p class="hint">Generate the selected African arrangement under your vocal, automatically set a starting vocal level, lower the beat during strong vocal phrases, then apply gentle mastering and export a 16-bit WAV.</p>
-<button class="record-button full-width" id="mix-song-button">♫ Automatically mix my song</button>
+<section class="analysis-card mix-card">
+<div class="section-heading"><div><p class="eyebrow">AUTOMATIC PRODUCTION</p><h2>Your finished song</h2></div><span class="status-dot" id="mix-status">Ready</span></div>
+<p class="hint">Your vocal is analysed, arranged with a fresh groove, polished, mixed and prepared for download automatically.</p>
+<button class="record-button full-width" id="mix-song-button">Create my finished song</button>
 <button class="secondary-button full-width" id="stems-button">Export separate instrument and vocal stems</button>
 <a id="stems-download" class="download-link" hidden>Download multitrack stems (ZIP)</a>
 <audio id="mix-playback" controls hidden></audio>
