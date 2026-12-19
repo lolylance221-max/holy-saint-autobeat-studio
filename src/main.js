@@ -35,7 +35,7 @@ function renderChannelRack(){
   host.appendChild(row);
  }
  const total=rackRows.reduce((sum,name)=>sum+drumPattern[name].length,0);
- $("rack-count").textContent=total+" active drum hits across four channels. Changes apply to groove playback and song export.";
+ $("rack-count").textContent=total+" active drum hits across four channels. Changes apply to beat preview and song export.";
 }
 function getDrumPattern(){return Object.fromEntries(rackRows.map(name=>[name,[...drumPattern[name]]]));}
 $("rack-clear")?.addEventListener("click",()=>{drumPattern=Object.fromEntries(rackRows.map(name=>[name,[]]));renderChannelRack();});
@@ -467,7 +467,7 @@ matchButton.addEventListener("click",async()=>{
     grooveEngine.stop();playback.pause();playback.currentTime=0;
     const producer=aiProducerPlan(),selectedStyle=producer.style;
     showProducerPlan(producer);
-    await grooveEngine.start({bpm:producer.bpm,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,midiNotes:midiSequencer.getNotes(),harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,durationSeconds:lastDurationSeconds,drumPattern:producer.drumPattern,trackLevels:getTrackLevels(),trackControls:getTrackControls()});
+    await grooveEngine.start({bpm:producer.bpm,style:selectedStyle,beatMode:true,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,midiNotes:midiSequencer.getNotes(),harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,durationSeconds:lastDurationSeconds,drumPattern:producer.drumPattern,trackLevels:getTrackLevels(),trackControls:getTrackControls()});
     await playback.play();
     grooveStop.disabled=false;
     $("groove-status").textContent="Playing with your vocal";
@@ -479,7 +479,7 @@ matchButton.addEventListener("click",async()=>{
   }finally{matchButton.disabled=false;}
 });
 
-groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,drumPattern:getDrumPattern(),trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes()});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
+groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const producer=aiProducerPlan(),selectedStyle=producer.style;await grooveEngine.start({bpm:producer.bpm,style:selectedStyle,beatMode:true,drumPattern:producer.drumPattern,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,drumPattern:getDrumPattern(),trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes()});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
 grooveStop.addEventListener("click",()=>{grooveEngine.stop();playback.pause();groovePlay.disabled=false;grooveStop.disabled=true;$("groove-status").textContent="Preview stopped";$("groove-note").textContent="Choose a style and play again. Previously loaded instrument files may be served from your browser cache."});
 
 const processButton=$("process-vocal-button"),processedPlayback=$("processed-playback"),processedDownload=$("processed-download");
@@ -578,8 +578,8 @@ mixButton.addEventListener("click",async()=>{
     // renderMix already applies vocal EQ, compression, loudness matching and ducking.
     // Pass the original take directly to avoid a costly extra offline vocal render.
     const producer=aiProducerPlan(),selectedStyle=producer.style;
-    $("mix-note").textContent="AI Producer selected "+styleLabel(selectedStyle)+", designed a vocal-aware drum pattern and is arranging the bass, keys and percussion around your phrasing.";
-    const result=await grooveEngine.renderMix(recordingBlob,{bpm:producer.bpm,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),drumPattern:producer.drumPattern,audioTracks,decodedVocalBuffer,effects:getEffects(),...getMasterLevels(),onProgress:stage=>{$("mix-status").textContent=stage;$("mix-note").textContent="AI Producer is arranging and mixing your vocal. Please keep this page open.";}});
+    $("mix-note").textContent="AI Producer selected "+styleLabel(selectedStyle)+", built a locked drum beat and is arranging bass, keys and percussion on the same tempo grid.";
+    const result=await grooveEngine.renderMix(recordingBlob,{bpm:producer.bpm,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),drumPattern:producer.drumPattern,beatMode:true,audioTracks,decodedVocalBuffer,effects:getEffects(),...getMasterLevels(),onProgress:stage=>{$("mix-status").textContent=stage;$("mix-note").textContent="AI Producer is arranging and mixing your vocal. Please keep this page open.";}});
     $( "mix-status" ).textContent="Audio render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
