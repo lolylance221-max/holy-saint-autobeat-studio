@@ -187,7 +187,7 @@ export class GrooveEngine {
     let vocalBuffer;
     try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
     finally{await decoder.close();}
-    const sampleRate=44100; // Standard-rate rendering reduces CPU and memory use on mobile devices.
+    const sampleRate=32000; // Mobile-friendly render rate reduces CPU and memory versus 44.1 kHz.
     const requestedClips=Array.isArray(options.vocalClips)&&options.vocalClips.length?options.vocalClips:[{start:options.clipStart,end:options.clipEnd,offset:options.clipOffset}];
     const vocalClips=requestedClips.map((clip,index)=>{
       const start=Math.max(0,Math.min(vocalBuffer.duration-.05,Number(clip.start)||0));
@@ -208,7 +208,7 @@ export class GrooveEngine {
     // Estimate vocal loudness from active 20 ms frames only, ignoring silence.
     // This creates a sensible starting vocal level before the final bus limiter.
     let activeEnergy=0,activeSamples=0;
-    const loudnessFrame=Math.max(1,Math.round(vocalBuffer.sampleRate*.02));
+    const loudnessFrame=Math.max(1,Math.round(vocalBuffer.sampleRate*.05));
     for(let offset=0;offset<vocalBuffer.length;offset+=loudnessFrame){
       const end=Math.min(vocalBuffer.length,offset+loudnessFrame);
       let energy=0,count=0;
@@ -239,7 +239,7 @@ export class GrooveEngine {
     const effects=options.effects||{};
     const reverbMix=Math.max(0,Math.min(.5,Number(effects.reverb)||0));
     const delayMix=Math.max(0,Math.min(.45,Number(effects.delay)||0));
-    const impulseLength=Math.floor(sampleRate*1.35),impulse=ctx.createBuffer(2,impulseLength,sampleRate);
+    const impulseLength=Math.floor(sampleRate*.9),impulse=ctx.createBuffer(2,impulseLength,sampleRate);
     for(let ch=0;ch<2;ch++){const data=impulse.getChannelData(ch);for(let i=0;i<impulseLength;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/impulseLength,2.6);}
     const convolver=ctx.createConvolver();convolver.buffer=impulse;const reverbWet=ctx.createGain();reverbWet.gain.value=reverbMix;
     this.musicBus.connect(convolver);convolver.connect(reverbWet);reverbWet.connect(this.master);
@@ -282,7 +282,7 @@ export class GrooveEngine {
         vocalGain.gain.setValueAtTime(0,when);vocalGain.gain.linearRampToValueAtTime((this.soloStem==="all"||this.soloStem==="vocal")?Math.min(2.2,autoVocalGain*.92*vocalLevel):0,when+fade);
         vocalGain.gain.setValueAtTime((this.soloStem==="all"||this.soloStem==="vocal")?Math.min(2.2,autoVocalGain*.92*vocalLevel):0,when+clipDuration-fade);
         vocalGain.gain.linearRampToValueAtTime(0,when+clipDuration);
-        const frameSize=Math.max(1,Math.round(sampleRate*.02));
+        const frameSize=Math.max(1,Math.round(sampleRate*.08));
         for(let offset=Math.floor(clip.start*sampleRate);offset<Math.floor(clip.end*sampleRate);offset+=frameSize){
           const end=Math.min(vocalBuffer.length,offset+frameSize);let energy=0,count=0;
           for(let channel=0;channel<vocalBuffer.numberOfChannels;channel++){
