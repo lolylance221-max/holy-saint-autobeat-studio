@@ -1,6 +1,7 @@
 import "./styles.css";
 import { analyseAudio } from "./audio-analysis.js";
 import { GrooveEngine } from "./arrangement-engine.js";
+import { processVocal } from "./vocal-processing.js";
 const $ = id => document.getElementById(id);
 let recorder,stream,chunks=[],audioContext,analyser,meterFrame,timerFrame,startedAt,recordingBlob,playbackUrl,lastTempo=112,hasAnalysis=false,lastKeyRoot=0,lastKeyMode="major";
 const grooveEngine=new GrooveEngine();
@@ -41,6 +42,30 @@ matchButton.addEventListener("click",async()=>{
 
 groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
 grooveStop.addEventListener("click",()=>{grooveEngine.stop();playback.pause();groovePlay.disabled=false;grooveStop.disabled=true;$("groove-status").textContent="Preview stopped";$("groove-note").textContent="Choose a style and play again. Previously loaded instrument files may be served from your browser cache."});
+
+const processButton=$("process-vocal-button"),processedPlayback=$("processed-playback"),processedDownload=$("processed-download");
+let processedUrl=null;
+processButton.addEventListener("click",async()=>{
+  if(!recordingBlob){$("processing-status").textContent="Record a vocal first";return;}
+  processButton.disabled=true;
+  $("processing-status").textContent="Processing vocal offline…";
+  try{
+    const result=await processVocal(recordingBlob);
+    if(processedUrl)URL.revokeObjectURL(processedUrl);
+    processedUrl=URL.createObjectURL(result);
+    processedPlayback.src=processedUrl;
+    processedPlayback.hidden=false;
+    processedDownload.href=processedUrl;
+    processedDownload.download="holy-saint-processed-vocal.wav";
+    processedDownload.hidden=false;
+    $("processing-status").textContent="Auto polish complete";
+    $("processing-note").textContent="A processed WAV is ready. Your original take remains unchanged. This first pass applies gentle EQ, compression and room reverb; it does not yet perform pitch correction, timing repair or spectral noise removal.";
+  }catch(error){
+    $("processing-status").textContent="Processing failed";
+    $("processing-note").textContent=error.message||"Try recording again in a supported browser.";
+  }finally{processButton.disabled=false;}
+});
+
 recordButton.addEventListener("click",startRecording);stopButton.addEventListener("click",stopRecording);analyseButton.addEventListener("click",runAnalysis);
 $("connection-status").textContent=navigator.onLine?"ONLINE":"OFFLINE";window.addEventListener("online",()=>$("connection-status").textContent="ONLINE");window.addEventListener("offline",()=>$("connection-status").textContent="OFFLINE");
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+"sw.js").catch(()=>{}));
