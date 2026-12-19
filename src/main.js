@@ -71,7 +71,9 @@ $("audio-track-files")?.addEventListener("change",event=>{
   event.target.value="";
 });
 $("record-track-button")?.addEventListener("click",async()=>{
-  const button=$("record-track-button");button.disabled=true;
+  const button=$("record-track-button");
+  if(recorder?.state==="recording"){$("audio-track-status").textContent="Stop the main vocal recording before recording an additional track.";return;}
+  button.disabled=true;
   try{
     extraStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     extraChunks=[];
@@ -461,7 +463,8 @@ stemsButton.addEventListener("click",async()=>{
     const polished=await processVocal(recordingBlob);
     const style=activeStyle();
     const base={bpm:lastTempo,style,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,effects:getEffects()};
-    const names=["vocal","drums","bass","keys","audio"];
+    const names=["vocal","drums","bass","keys"];
+    if(audioTracks.length)names.push("audio");
     if(style==="afrobeats"||style==="highlife")names.push("guitar");
     if(style==="gospel")names.push("strings");
     if(base.harmonyEnabled)names.push("choir");
