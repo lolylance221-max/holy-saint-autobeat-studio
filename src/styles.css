@@ -10,3 +10,5 @@
 .channel-controls{display:grid;grid-template-columns:1fr 1fr;gap:6px}.channel-toggle{padding:7px 5px;border-radius:8px;border:1px solid #3a4264;background:#202741;color:#bfc5dc;font-size:10px;font-weight:800}.channel-toggle.active{background:#594a91;border-color:#a99af8;color:#fff}.pan-control{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#969fbd;font-size:10px}.pan-control input{width:70%;accent-color:#9b8cf7}
 .project-actions+.project-actions{margin-top:8px}.project-actions button{min-width:0}
 .timeline-card canvas{display:block;width:100%;height:auto;margin:18px 0 10px;border:1px solid #343b5b;border-radius:12px;background:#101528}.timeline-card input[type=range]{display:block;width:100%;accent-color:#9b8cf7}.timeline-card .control-label{margin-top:18px}
+
+.timeline-card canvas{cursor:crosshair;touch-action:pan-y}
