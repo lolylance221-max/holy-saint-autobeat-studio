@@ -186,8 +186,8 @@ export class GrooveEngine {
     }
     const activeVocalRms=Math.sqrt(activeEnergy/Math.max(1,activeSamples));
     const autoVocalGain=activeVocalRms>.001?Math.max(.65,Math.min(1.8,.14/activeVocalRms)):1;
-    const vocalLevel=Math.max(0,Math.min(1.5,Number(options.vocalLevel)||1));
-    const beatLevel=Math.max(0,Math.min(1.5,Number(options.beatLevel)||1));
+    const vocalLevel=Number.isFinite(Number(options.vocalLevel))?Math.max(0,Math.min(1.5,Number(options.vocalLevel))):1;
+    const beatLevel=Number.isFinite(Number(options.beatLevel))?Math.max(0,Math.min(1.5,Number(options.beatLevel))):1;
     this.ctx=new Offline(2,Math.ceil((duration+tailSeconds)*sampleRate),sampleRate);
     const ctx=this.ctx;
     this.soloStem=options.soloStem||"all";this.trackLevels={...(options.trackLevels||{})};this.trackControls={...(options.trackControls||{})};
