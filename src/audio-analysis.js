@@ -156,21 +156,27 @@ export async function analyseAudio(blob) {
   try {
     const buffer = await context.decodeAudioData(await blob.arrayBuffer());
     const samples = buffer.getChannelData(0);
-    const frameSize = 2048;
-    const hopSize = Math.floor(buffer.sampleRate * 0.12);
+    // Pitch tracking uses a lightweight 8 kHz working copy. This keeps
+    // long vocal takes responsive on Android without changing tempo/onset analysis.
+    const pitchStride = Math.max(1, Math.round(buffer.sampleRate / 8000));
+    const pitchSamples = new Float32Array(Math.ceil(samples.length / pitchStride));
+    for (let i = 0, j = 0; i < samples.length; i += pitchStride, j++) pitchSamples[j] = samples[i];
+    const pitchRate = buffer.sampleRate / pitchStride;
+    const frameSize = 1024;
+    const hopSize = Math.floor(pitchRate * 0.18);
     const pitches = [];
     const melodyMidi = [];
     const melodyEvents = [];
     const pitchClasses = new Array(12).fill(0);
 
-    for (let start = 0; start + frameSize <= samples.length; start += hopSize) {
-      const frame = samples.subarray(start, start + frameSize);
-      const frequency = estimatePitchYin(frame, buffer.sampleRate);
+    for (let start = 0; start + frameSize <= pitchSamples.length; start += hopSize) {
+      const frame = pitchSamples.subarray(start, start + frameSize);
+      const frequency = estimatePitchYin(frame, pitchRate);
       if (frequency && frequency >= 65 && frequency <= 1000) {
         pitches.push(frequency);
         const midi = Math.round(69 + 12 * Math.log2(frequency / 440));
         melodyMidi.push(midi);
-        const time=Number((start/buffer.sampleRate).toFixed(3));
+        const time=Number((start/pitchRate).toFixed(3));
         if(!melodyEvents.length || melodyEvents[melodyEvents.length-1].midi!==midi) melodyEvents.push({time,midi});
         pitchClasses[(midi % 12 + 12) % 12] += 1;
       }
