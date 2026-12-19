@@ -226,6 +226,7 @@ export async function analyseAudio(blob) {
     }
     const vocalOnsets = detectVocalOnsets(pitchSamples, pitchRate);
     return {
+      audioBuffer: buffer,
       duration: buffer.duration,
       tempo: tempoResult.bpm,
       tempoConfidence: tempoResult.confidence,
