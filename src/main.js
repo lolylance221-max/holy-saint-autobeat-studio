@@ -199,7 +199,7 @@ async function generateAIBacking(){
     let audioUrl=audioRef.url||audioRef.path;
     if(audioUrl.startsWith("/tmp/"))audioUrl=modelBase+"/gradio_api/file="+encodeURIComponent(audioUrl);
     else if(audioUrl.startsWith("/file=")||audioUrl.startsWith("/gradio_api/file="))audioUrl=modelBase+audioUrl;
-    const audioResponse=await app.fetch(audioUrl);
+    const audioResponse=await fetch(audioUrl,{mode:"cors",credentials:"omit"});
     if(!audioResponse.ok)throw new Error("The generated instrumental is ready, but the model host would not return the audio file.");
     const generatedBlob=await audioResponse.blob();
     if(!generatedBlob.size)throw new Error("The model returned an empty audio file.");
