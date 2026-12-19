@@ -79,7 +79,8 @@ async function loadProject(){
 }
 $("save-project").addEventListener("click",saveProject);
 $("load-project").addEventListener("click",loadProject);
-\nconst mixerDefaults={drums:1,bass:1,keys:1,guitar:1,strings:1,choir:1};
+
+const mixerDefaults={drums:1,bass:1,keys:1,guitar:1,strings:1,choir:1};
 function getTrackLevels(){return Object.fromEntries(Object.keys(mixerDefaults).map(name=>[name,Math.max(0,Math.min(1.5,(Number($(name+"-level")?.value)||0)/100))]));}
 function syncMixerLabels(){for(const name of Object.keys(mixerDefaults)){const slider=$(name+"-level"),out=$(name+"-level-value");if(slider&&out)out.textContent=slider.value+"%";}}
 document.querySelectorAll(".mixer-fader").forEach(slider=>slider.addEventListener("input",()=>{syncMixerLabels();grooveEngine.setTrackLevels(getTrackLevels());}));
