@@ -176,6 +176,62 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/openapi.json") {
     return json(res, 200, openApiDocument(baseUrl));
   }
+  // ACE-Step REST proxy: keeps model traffic server-to-server so mobile browsers
+  // do not need direct cross-origin access to the Hugging Face Space.
+  if (req.method === "POST" && url.pathname === "/v1/ace/generate") {
+    const origin = req.headers.origin || "";
+    if (origin !== "https://lolylance221-max.github.io") return json(res, 403, { error: "Origin not allowed." });
+    const declared = Number(req.headers["content-length"] || 0);
+    if (declared > 40 * 1024 * 1024) return json(res, 413, { error: "Vocal upload exceeds the 40 MB model-proxy limit." });
+    try {
+      const headers = { "Content-Type": req.headers["content-type"] || "", "Accept": "application/json" };
+      const upstream = await fetch("https://ace-music-ace-step-v1-5.hf.space/v1/music/generate", {
+        method: "POST", headers, body: req, duplex: "half", signal: AbortSignal.timeout(180000)
+      });
+      const body = await upstream.text();
+      res.writeHead(upstream.status, { "Content-Type": upstream.headers.get("content-type") || "application/json", "Cache-Control": "no-store" });
+      return res.end(body);
+    } catch (error) {
+      return json(res, 502, { error: "Could not reach the ACE-Step generation API: " + (error.message || "upstream connection failed") });
+    }
+  }
+  const aceJobMatch = url.pathname.match(/^\/v1\/ace\/jobs\/([a-zA-Z0-9-]+)$/);
+  if (req.method === "GET" && aceJobMatch) {
+    try {
+      const upstream = await fetch("https://ace-music-ace-step-v1-5.hf.space/v1/jobs/" + encodeURIComponent(aceJobMatch[1]), { signal: AbortSignal.timeout(30000) });
+      const body = await upstream.text();
+      res.writeHead(upstream.status, { "Content-Type": upstream.headers.get("content-type") || "application/json", "Cache-Control": "no-store" });
+      return res.end(body);
+    } catch (error) {
+      return json(res, 502, { error: "Could not check ACE-Step job: " + (error.message || "upstream connection failed") });
+    }
+  }
+  if (req.method === "GET" && url.pathname === "/v1/ace/audio") {
+    const audioPath = url.searchParams.get("path") || "";
+    if (!audioPath.startsWith("/v1/audio?path=") && !audioPath.startsWith("/tmp/")) {
+      return json(res, 400, { error: "Invalid ACE-Step audio path." });
+    }
+    try {
+      const target = audioPath.startsWith("/v1/audio?") ?
+        "https://ace-music-ace-step-v1-5.hf.space" + audioPath :
+        "https://ace-music-ace-step-v1-5.hf.space/v1/audio?path=" + encodeURIComponent(audioPath);
+      const upstream = await fetch(target, { signal: AbortSignal.timeout(90000) });
+      if (!upstream.ok) return json(res, upstream.status, { error: "ACE-Step audio download failed (HTTP " + upstream.status + ")." });
+      res.writeHead(200, {
+        "Content-Type": upstream.headers.get("content-type") || "audio/mpeg",
+        "Content-Length": upstream.headers.get("content-length") || "",
+        "Cache-Control": "no-store"
+      });
+      return upstream.body.pipeTo(new WritableStream({
+        write(chunk) { res.write(Buffer.from(chunk)); },
+        close() { res.end(); },
+        abort() { res.destroy(); }
+      }));
+    } catch (error) {
+      if (!res.headersSent) return json(res, 502, { error: "Could not download ACE-Step audio: " + (error.message || "upstream connection failed") });
+      return res.destroy();
+    }
+  }
   if (req.method === "POST" && url.pathname === "/v1/import-vocal") {
     if (!bearerValid(req)) return json(res, 401, { error: "Unauthorized. Check the Holy Saint bridge API key." });
     try {
