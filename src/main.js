@@ -548,7 +548,14 @@ mp3Button.addEventListener("click",async()=>{
 });
 mixButton.addEventListener("click",async()=>{
   if(!recordingBlob){$("mix-status").textContent="Record a vocal first";$("mix-note").textContent="Record and analyse your singing before creating the finished mix.";return;}
-  if(!hasAnalysis){$("mix-status").textContent="Analysing vocal…";const analysisComplete=await runAnalysis();if(!analysisComplete||!hasAnalysis){$("mix-status").textContent="Vocal analysis did not finish";$("mix-note").textContent="Production has not started. Please retry the vocal analysis.";return;}}
+  if(!hasAnalysis){
+     $("mix-status").textContent="Analysing vocal…";
+     const analysisComplete=await runAnalysis();
+     if(!analysisComplete||!hasAnalysis){$("mix-status").textContent="Vocal analysis did not finish";$("mix-note").textContent="Production has not started. Please retry the vocal analysis.";return;}
+     $("mix-status").textContent="Vocal ready — tap Create my finished song again";
+     $("mix-note").textContent="Analysis has just finished. Tap Create my finished song once more to start audio production.";
+     return;
+   }
   mixButton.disabled=true;mp3Button.disabled=true;
   $("mix-status").textContent="Preparing your song…";
   $("mix-note").textContent="The studio is analysing the vocal timing, building the backing arrangement and preparing a phone-optimised WAV render. Keep this page open.";
