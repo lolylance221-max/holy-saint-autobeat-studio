@@ -496,9 +496,10 @@ mixButton.addEventListener("click",async()=>{
   $("mix-status").textContent="Polishing and mixing…";
   $("mix-note").textContent="Polishing the vocal, loading instrument samples and rendering the complete song offline to PCM WAV. Keep this page open until rendering finishes.";
   try{
-    const polished=await processVocal(recordingBlob);
+    // renderMix already applies vocal EQ, compression, loudness matching and ducking.
+    // Pass the original take directly to avoid a costly extra offline vocal render.
     const selectedStyle=activeStyle();
-    const result=await grooveEngine.renderMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,effects:getEffects(),...getMasterLevels()});
+    const result=await grooveEngine.renderMix(recordingBlob,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,effects:getEffects(),...getMasterLevels()});
     $( "mix-status" ).textContent="Offline PCM render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
@@ -509,19 +510,10 @@ mixButton.addEventListener("click",async()=>{
     mixDownload.download="holy-saint-mixed-song."+extension;
     mixDownload.textContent="Download mixed song ("+extension.toUpperCase()+")";
     mixDownload.hidden=false;
-    try{
-      const mp3=await encodeMp3(result);
-      if(mp3Download.href)URL.revokeObjectURL(mp3Download.href);
-      mp3Download.href=URL.createObjectURL(mp3);
-      mp3Download.download="holy-saint-finished-song.mp3";
-      mp3Download.hidden=false;
-    }catch(mp3Error){
-      mp3Download.hidden=true;
-    }
-    $("mix-status").textContent="Your song is ready";
-    $("mix-note").textContent=extension==="wav"
-      ?"Your vocal was loudness-adjusted, the backing level was set from your controls, and the beat was automatically ducked under stronger vocal phrases. EQ, compression and peak control were applied. Listen back and adjust the vocal/beat sliders if needed; this is a starting mix, not guaranteed studio mastering."
-      :"Your mastered WAV is ready. Listen back carefully before release.";
+    mp3Download.hidden=true;
+    mp3Button.disabled=false;
+    $("mix-status").textContent="Your WAV song is ready";
+    $("mix-note").textContent="Your WAV is ready. The vocal was loudness-adjusted, EQ and compression were applied, and the beat was ducked under stronger vocal phrases. Use Export MP3 only if you also need an MP3 file.";
   }catch(error){
     grooveEngine.stop();
     $("mix-status").textContent="Mix export failed";
