@@ -1,7 +1,7 @@
 import "./styles.css";
 import { analyseAudio } from "./audio-analysis.js";
 import { GrooveEngine } from "./arrangement-engine.js";
-import { processVocal, correctVocalPitch } from "./vocal-processing.js";
+import { processVocal, correctVocalPitch, convertAudioBlobToWav } from "./vocal-processing.js";
 const $ = id => document.getElementById(id);
 function updateConnectionStatus(){
   const status=$("connection-status");
@@ -112,15 +112,27 @@ mixButton.addEventListener("click",async()=>{
   try{
     const polished=await processVocal(recordingBlob);
     const selectedStyle=activeStyle();
-    const result=await grooveEngine.exportMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode});
+    const webmResult=await grooveEngine.exportMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode});
+    $( "mix-status" ).textContent="Converting mix to WAV…";
+    let result,extension;
+    try {
+      result=await convertAudioBlobToWav(webmResult);
+      extension="wav";
+    } catch(conversionError) {
+      result=webmResult;
+      extension="webm";
+    }
     if(mixUrl)URL.revokeObjectURL(mixUrl);
     mixUrl=URL.createObjectURL(result);
     mixPlayback.src=mixUrl;mixPlayback.hidden=false;
     mixDownload.href=mixUrl;
-    mixDownload.download="holy-saint-mixed-song.webm";
+    mixDownload.download="holy-saint-mixed-song."+extension;
+    mixDownload.textContent="Download mixed song ("+extension.toUpperCase()+")";
     mixDownload.hidden=false;
     $("mix-status").textContent="Your mix is ready";
-    $("mix-note").textContent="The processed vocal and "+styleLabel(selectedStyle)+" accompaniment have been combined. This first mix export is WebM/Opus; review the balance before release. It is not yet a mastered WAV/MP3.";
+    $("mix-note").textContent=extension==="wav"
+      ?"Your processed vocal and "+styleLabel(selectedStyle)+" accompaniment are combined in a 16-bit WAV file. This is an unmastered mix; listen back and check the balance before release."
+      :"The mix is ready in WebM because this browser could not convert it to WAV. Try Chrome on Android. This is not yet a mastered release.";
   }catch(error){
     grooveEngine.stop();
     $("mix-status").textContent="Mix export failed";
