@@ -324,10 +324,14 @@ export class GrooveEngine {
   async exportMix(blob,options={}) {
     if(!window.MediaRecorder)throw new Error("Audio export recording is not supported in this browser.");
     const Decoder=window.AudioContext||window.webkitAudioContext;
-    const decoder=new Decoder();
-    let vocalBuffer;
-    try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
-    finally{await decoder.close();}
+    // Reuse the AudioBuffer created during vocal analysis. Decoding the same
+    // one-minute take again on mobile wastes memory and CPU before rendering.
+    let vocalBuffer=options.decodedVocalBuffer;
+    if(!vocalBuffer||typeof vocalBuffer.getChannelData!=="function"||!Number.isFinite(vocalBuffer.duration)){
+      const decoder=new Decoder();
+      try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
+      finally{await decoder.close();}
+    }
     await this.start({...options,durationSeconds:options.durationSeconds||vocalBuffer.duration});
     const ctx=this.ctx;
     const capture=ctx.createMediaStreamDestination();
