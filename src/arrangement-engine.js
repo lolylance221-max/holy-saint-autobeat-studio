@@ -180,7 +180,17 @@ export class GrooveEngine {
     this.stop();
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)throw new Error("Web Audio is not supported in this browser.");
-    this.ctx=new Audio();await this.ctx.resume();this.trackLevels={...trackLevels};this.trackControls={...trackControls};
+    this.ctx=new Audio();
+    let resumeTimer;
+    try{
+      await Promise.race([
+        this.ctx.resume(),
+        new Promise((_,reject)=>{resumeTimer=setTimeout(()=>reject(new Error("The phone did not start its audio engine. Tap Create my finished song again and allow audio playback.")),5000);})
+      ]);
+    }catch(error){this.stop();throw error;}
+    finally{if(resumeTimer)clearTimeout(resumeTimer);}
+    if(this.ctx?.state!=="running"){this.stop();throw new Error("The phone audio engine is paused. Tap Create my finished song again to allow audio playback.");}
+    this.trackLevels={...trackLevels};this.trackControls={...trackControls};
     this.master=this.ctx.createGain();this.master.gain.value=.95;this.master.connect(this.ctx.destination);this.musicBus=this.ctx.createGain();this.musicBus.gain.value=.72;this.musicBus.connect(this.master);this.soloStem="all";this.setupTrackBuses(this.ctx);
     this.generationSeed=Math.floor(Math.random()*1000000000);this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.melodySourceOffset=0;this.midiNotes=Array.isArray(midiNotes)?midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];this.drumPattern=drumPattern&&typeof drumPattern==="object"?drumPattern:null;this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil(durationSeconds*this.bpm/240)):0;this.step=0;
     try{const mobileDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");if(mobileDevice){this.player=null;this.presets={};}else{await this.loadInstruments(style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);if(this.harmonyEnabled)await this.loadPreset("choir");}}
