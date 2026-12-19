@@ -219,7 +219,7 @@ const server = http.createServer(async (req, res) => {
       if (!upstream.ok) return json(res, upstream.status, { error: "ACE-Step audio download failed (HTTP " + upstream.status + ")." });
       res.writeHead(200, {
         "Content-Type": upstream.headers.get("content-type") || "audio/mpeg",
-        "Content-Length": upstream.headers.get("content-length") || "",
+        ...(upstream.headers.get("content-length") ? { "Content-Length": upstream.headers.get("content-length") } : {}),
         "Cache-Control": "no-store"
       });
       return upstream.body.pipeTo(new WritableStream({
