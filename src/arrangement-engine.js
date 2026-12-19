@@ -8,10 +8,13 @@ const PRESETS={
   organ:{url:"0160_GeneralUserGS_sf2_file.js",name:"_tone_0160_GeneralUserGS_sf2_file"},
   guitar:{url:"0240_GeneralUserGS_sf2_file.js",name:"_tone_0240_GeneralUserGS_sf2_file"},
   cleanGuitar:{url:"0027_GeneralUserGS_sf2_file.js",name:"_tone_0027_GeneralUserGS_sf2_file"},
+  nylonGuitar:{url:"0024_GeneralUserGS_sf2_file.js",name:"_tone_0024_GeneralUserGS_sf2_file"},
   bass:{url:"0033_GeneralUserGS_sf2_file.js",name:"_tone_0033_GeneralUserGS_sf2_file"},
   synthBass:{url:"0380_GeneralUserGS_sf2_file.js",name:"_tone_0380_GeneralUserGS_sf2_file"},
   strings:{url:"0480_GeneralUserGS_sf2_file.js",name:"_tone_0480_GeneralUserGS_sf2_file"},
-  choir:{url:"0520_GeneralUserGS_sf2_file.js",name:"_tone_0520_GeneralUserGS_sf2_file"}
+  choir:{url:"0520_GeneralUserGS_sf2_file.js",name:"_tone_0520_GeneralUserGS_sf2_file"},
+  sax:{url:"0064_GeneralUserGS_sf2_file.js",name:"_tone_0064_GeneralUserGS_sf2_file"},
+  flute:{url:"0073_GeneralUserGS_sf2_file.js",name:"_tone_0073_GeneralUserGS_sf2_file"}
 };
 function encodeStudioWav(buffer) {
   const channels=buffer.numberOfChannels,rate=buffer.sampleRate,frames=buffer.length;
@@ -89,7 +92,7 @@ export class GrooveEngine {
   }
   trackForInstrument(key){
     if(key==="bass"||key==="synthBass")return this.trackBuses?.bass||this.musicBus;
-    if(key==="guitar"||key==="cleanGuitar")return this.trackBuses?.guitar||this.musicBus;
+    if(key==="guitar"||key==="cleanGuitar"||key==="nylonGuitar")return this.trackBuses?.guitar||this.musicBus;
     if(key==="strings")return this.trackBuses?.strings||this.musicBus;
     if(key==="choir")return this.trackBuses?.choir||this.musicBus;
     return this.trackBuses?.keys||this.musicBus;
@@ -106,12 +109,12 @@ export class GrooveEngine {
     if(!preset)throw new Error("The instrument sample did not initialise: "+key);
     this.presets[key]=preset;return preset;
   }
-  async loadInstruments(style){
+  async loadInstruments(style,extraKeys=[]){
     await loadScript(PLAYER_URL);
     if(!window.WebAudioFontPlayer)throw new Error("The sample instrument player did not start.");
     this.player=new window.WebAudioFontPlayer();
     const keys=style==="highlife"?["piano","electricPiano","guitar","cleanGuitar","bass"]:style==="gospel"?["piano","electricPiano","organ","strings","bass"]:style==="amapiano"?["piano","electricPiano","bass","synthBass"]:["piano","electricPiano","guitar","cleanGuitar","bass"];
-    await Promise.all(keys.map(k=>this.loadPreset(k)));
+    await Promise.all([...new Set([...keys,...extraKeys])].map(k=>this.loadPreset(k)));
   }
   async start({bpm=112,style="afrobeats",keyRoot=0,keyMode="major",melodyNotes=[],melodyEvents=[],harmonyEnabled=false,vocalOnsets=[],durationSeconds=0,trackLevels={},trackControls={}}={}){
     this.stop();
@@ -127,7 +130,7 @@ export class GrooveEngine {
     this.nextTime=this.ctx.currentTime+.12;this.songStartTime=this.nextTime;
     this.timer=setInterval(()=>this.schedule(),25);
   }
-  stop(){if(this.timer)clearInterval(this.timer);this.timer=null;if(this.ctx){const c=this.ctx;this.ctx=null;c.close().catch(()=>{})}this.player=null;this.presets={};this.musicBus=null;this.trackBuses=null;this.trackPanners={};this.master=null;}
+  stop(){if(this.timer)clearInterval(this.timer);this.timer=null;if(this.ctx){const c=this.ctx;this.ctx=null;c.close().catch(()=>{})}this.player=null;this.presets={};this.musicBus=null;this.trackBuses=null;this.trackPanners={};this.master=null;this.midiNotes=[];}
   async renderMix(blob,options={}) {
     const Decoder=window.AudioContext||window.webkitAudioContext;
     const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
@@ -159,7 +162,18 @@ export class GrooveEngine {
     const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=this.soloStem==="all"?-2.5:0;limiter.knee.value=0;limiter.ratio.value=this.soloStem==="all"?12:1;limiter.attack.value=.003;limiter.release.value=.12;
     if(this.soloStem!=="all"){glue.threshold.value=0;glue.ratio.value=1;}
     this.master.connect(highpass);highpass.connect(lowShelf);lowShelf.connect(mud);mud.connect(air);air.connect(glue);glue.connect(limiter);limiter.connect(ctx.destination);
-    this.musicBus=ctx.createGain();this.musicBus.gain.value=.78;this.musicBus.connect(this.master);this.setupTrackBuses(ctx);
+    this.musicBus=ctx.createGain();this.musicBus.gain.value=.78;this.musicBus.connect(this.master);
+    const effects=options.effects||{};
+    const reverbMix=Math.max(0,Math.min(.5,Number(effects.reverb)||0));
+    const delayMix=Math.max(0,Math.min(.45,Number(effects.delay)||0));
+    const impulseLength=Math.floor(sampleRate*1.35),impulse=ctx.createBuffer(2,impulseLength,sampleRate);
+    for(let ch=0;ch<2;ch++){const data=impulse.getChannelData(ch);for(let i=0;i<impulseLength;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/impulseLength,2.6);}
+    const convolver=ctx.createConvolver();convolver.buffer=impulse;const reverbWet=ctx.createGain();reverbWet.gain.value=reverbMix;
+    this.musicBus.connect(convolver);convolver.connect(reverbWet);reverbWet.connect(this.master);
+    const delay=ctx.createDelay(1);delay.delayTime.value=.26;const feedback=ctx.createGain();feedback.gain.value=.18;
+    const delayWet=ctx.createGain();delayWet.gain.value=delayMix;this.musicBus.connect(delay);delay.connect(feedback);feedback.connect(delay);delay.connect(delayWet);delayWet.connect(this.master);
+    if(Number.isFinite(Number(effects.tone))){const tone=ctx.createBiquadFilter();tone.type="highshelf";tone.frequency.value=5200;tone.gain.value=Math.max(-6,Math.min(6,Number(effects.tone)));this.musicBus.disconnect(this.master);this.musicBus.connect(tone);tone.connect(this.master);tone.connect(convolver);tone.connect(delay);}
+    this.setupTrackBuses(ctx);
     this.bpm=Math.max(40,Math.min(220,Number(options.bpm)||112));
     this.style=options.style||"afrobeats";
     this.keyRoot=((Number(options.keyRoot)||0)%12+12)%12;
@@ -171,8 +185,9 @@ export class GrooveEngine {
     const sourceOnsets=Array.isArray(options.vocalOnsets)?options.vocalOnsets.filter(Number.isFinite):[];
     this.vocalOnsets=sourceOnsets.flatMap(onset=>vocalClips.filter(clip=>onset>=clip.start&&onset<clip.end).map(clip=>clip.offset+onset-clip.start)).sort((x,y)=>x-y).slice(0,480);
     this.onsetCursor=0;this.songLengthBars=Math.max(1,Math.ceil(duration*this.bpm/240));this.songStartTime=.12;this.melodySourceOffset=0;this.step=0;
+    this.midiNotes=Array.isArray(options.midiNotes)?options.midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];
     try{
-      await this.loadInstruments(this.style);
+      await this.loadInstruments(this.style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);
       if(this.harmonyEnabled&&this.melodyEvents.length)await this.loadPreset("choir");
       for(const clip of vocalClips){
         const vocal=ctx.createBufferSource();vocal.buffer=vocalBuffer;
@@ -199,6 +214,13 @@ export class GrooveEngine {
         vocal.start(when,clip.start,clipDuration);
       }
       const sixteenth=60/this.bpm/4,totalSteps=Math.ceil(duration/sixteenth);
+      const midiLoopSeconds=sixteenth*16;
+      for(const note of this.midiNotes){
+        const instrument=PRESETS[note.instrument]?note.instrument:"piano";
+        const time=this.songStartTime+note.step*sixteenth;
+        const noteDuration=Math.max(.08,Math.min(4,(Number(note.durationBeats)||.5)*60/this.bpm));
+        this.sample(instrument,Math.max(36,Math.min(96,Math.round(note.midi))),time,noteDuration,Math.max(.02,Math.min(1,Number(note.velocity)||.75)));
+      }
       for(let step=0;step<totalSteps;step++){
         this.step=step;
         this.playStep(step%16,this.songStartTime+step*sixteenth,Math.floor(step/16));
