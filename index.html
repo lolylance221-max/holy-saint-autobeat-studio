@@ -32,12 +32,12 @@
 <p class="hint" id="analysis-note">The studio estimates notes and key from your vocal. Chords are suggested from the estimated key, not directly confirmed from the vocal alone.</p><p class="hint" id="melody-value">Melody notes will appear here after analysis.</p><p class="hint" id="chord-value">Suggested chord progression will appear here after analysis.</p>
 </section>
 <section class="arrangement-card">
-<div class="section-heading"><div><p class="eyebrow">STEP 03</p><h2>African groove engine</h2></div><span class="status-dot" id="groove-status">Ready to build</span></div>
-<p class="hint">Your on-device AI Producer studies the vocal tempo, attack density, melody range and phrase gaps, then chooses an African style and builds a changing drum pattern around the singer. No paid AI API key is required. The instrument sounds are generated locally by the studio engine.</p>
+<div class="section-heading"><div><p class="eyebrow">STEP 03</p><h2>African Beat Builder</h2></div><span class="status-dot" id="groove-status">Ready to build</span></div>
+<p class="hint">Your on-device AI Producer studies the vocal tempo, attack density, melody range and phrase gaps, then chooses an African style and builds a strong, steady beat around the singer. No paid AI API key is required. The instrument sounds are generated locally by the studio engine.</p>
 <label class="control-label" for="groove-style">African sound</label><select id="groove-style" class="studio-select"><option value="auto" selected>AI Producer — choose the sound automatically</option><option value="afrobeats">Afrobeats — bounce and percussion</option><option value="amapiano">Amapiano — log-drum-inspired bass</option><option value="highlife">Highlife — bright guitar-style rhythm</option><option value="gospel">African Gospel — full worship groove</option></select>
 <label class="control-label" for="groove-tempo">Tempo <strong id="groove-tempo-value">112 BPM</strong></label><input id="groove-tempo" class="tempo-slider" type="range" min="40" max="220" value="112" disabled>
 <label class="control-label" for="harmony-enabled"><input id="harmony-enabled" type="checkbox"> Add experimental soprano, alto and tenor choir harmonies</label><p class="hint">Uses the detected single-note melody to create three sampled choir parts. Results depend on melody and key accuracy; these are choir-instrument harmonies, not separate human singers.</p>
-<div class="groove-actions"><button class="record-button" id="groove-play">▶ Play groove</button><button class="secondary-button" id="groove-stop" disabled>Stop</button></div><button class="secondary-button full-width" id="match-vocal-button">✦ AI PRODUCER: Build a beat around my vocal</button>
+<div class="groove-actions"><button class="record-button" id="groove-play">▶ Preview beat</button><button class="secondary-button" id="groove-stop" disabled>Stop</button></div><button class="secondary-button full-width" id="match-vocal-button">✦ AI PRODUCER: Build a beat around my vocal</button>
 <p class="hint" id="groove-note">AI Producer will analyse your vocal and make arrangement decisions. Choose Auto to let it select the style, or choose a style yourself.</p>
 </section>
 
@@ -71,14 +71,14 @@
 </section>
 <section class="analysis-card channel-rack-card">
 <div class="section-heading"><div><p class="eyebrow">FL STUDIO WORKFLOW</p><h2>Channel Rack · Drum Sequencer</h2></div><span class="status-dot" id="rack-status">16-step pattern</span></div>
-<p class="hint">Build your own drum pattern. Tap the steps to switch each sound on or off. This pattern replaces the groove engine's default drum hits during playback and song export; it does not replace your imported beat.</p>
+<p class="hint">Build your own drum pattern. Tap the steps to switch each sound on or off. This pattern replaces the beat engine's default drum hits during playback and song export; it does not replace your imported beat.</p>
 <div class="rack-toolbar"><button class="secondary-button" id="rack-clear" type="button">Clear pattern</button><button class="secondary-button" id="rack-default" type="button">Restore style pattern</button></div>
 <div id="channel-rack" class="channel-rack" aria-label="Drum channel rack"></div>
 <p class="hint" id="rack-count">Edit kick, snare, closed hi-hat and shaker steps.</p>
 </section>
 <section class="analysis-card">
 <div class="section-heading"><div><p class="eyebrow">MIDI ARRANGEMENT</p><h2>Piano roll and instrument notes</h2></div><span class="status-dot">16-step sequencer</span></div>
-<p class="hint">Tap the grid to add or remove notes. Choose a sampled instrument, then render the pattern with your vocal and African groove.</p>
+<p class="hint">Tap the grid to add or remove notes. Choose a sampled instrument, then render the pattern with your vocal and African beat.</p>
 <label class="control-label" for="midi-instrument">Instrument</label><select id="midi-instrument" class="studio-select"><option value="piano">Grand piano</option><option value="electricPiano">Electric piano</option><option value="organ">Organ</option><option value="nylonGuitar">Nylon guitar</option><option value="cleanGuitar">Clean electric guitar</option><option value="strings">Strings</option><option value="flute">Flute</option><option value="sax">Soprano sax</option><option value="violin">Violin</option><option value="cello">Cello</option><option value="trumpet">Trumpet</option><option value="clarinet">Clarinet</option><option value="oboe">Oboe</option><option value="churchOrgan">Church organ</option><option value="accordion">Accordion</option><option value="vibraphone">Vibraphone</option><option value="marimba">Marimba</option><option value="harmonica">Harmonica</option><option value="synthStrings">Synth strings</option></select>
 <p class="hint">The piano roll now spans four bars. Tap a cell to add or remove a note. Imported MIDI notes are converted into the same four-bar pattern.</p>
 <canvas id="midi-roll" width="1200" height="360" aria-label="Four-bar MIDI piano roll, two octaves"></canvas>
@@ -109,7 +109,7 @@
 </section>
 <section class="analysis-card mix-card">
 <div class="section-heading"><div><p class="eyebrow">AUTOMATIC PRODUCTION</p><h2>Your finished song</h2></div><span class="status-dot" id="mix-status">Ready</span></div>
-<p class="hint">AI Producer analyses your vocal, chooses the arrangement, builds a vocal-aware groove, then mixes and prepares the song for download.</p>
+<p class="hint">AI Producer analyses your vocal, chooses the arrangement, builds a vocal-aligned beat, then mixes and prepares the song for download.</p>
 <button class="record-button full-width" id="mix-song-button">AI Producer — Produce my finished song</button>
 <button class="secondary-button full-width" id="stems-button">Export separate instrument and vocal stems</button>
 <a id="stems-download" class="download-link" hidden>Download multitrack stems (ZIP)</a>
