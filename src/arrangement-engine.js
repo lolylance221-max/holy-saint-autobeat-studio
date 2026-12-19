@@ -163,7 +163,7 @@ export class GrooveEngine {
     this.melodyNotes=Array.isArray(options.melodyNotes)?options.melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];
     this.melodyEvents=Array.isArray(options.melodyEvents)?options.melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];
     this.harmonyEnabled=!!options.harmonyEnabled;this.harmonyCursor=0;
-    this.vocalOnsets=Array.isArray(options.vocalOnsets)?options.vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<duration).slice(0,160):[];
+    this.vocalOnsets=Array.isArray(options.vocalOnsets)?options.vocalOnsets.filter(n=>Number.isFinite(n)&&n>=sourceStart&&n<sourceEnd).map(n=>n-sourceStart).slice(0,160):[];
     this.onsetCursor=0;this.songLengthBars=Math.max(1,Math.ceil(clipDuration*this.bpm/240));this.songStartTime=.12+clipOffset;this.step=0;
     try{
       await this.loadInstruments(this.style);
@@ -413,7 +413,7 @@ export class GrooveEngine {
       }
     }
     while(this.onsetCursor<this.vocalOnsets.length&&this.vocalOnsets[this.onsetCursor]<elapsed-.045)this.onsetCursor++;
-    if(this.onsetCursor<this.vocalOnsets.length&&this.vocalOnsets[this.onsetCursor]>=sourceStart&&Math.abs((this.vocalOnsets[this.onsetCursor]-sourceStart)-elapsed)<=.045){
+    if(this.onsetCursor<this.vocalOnsets.length&&Math.abs(this.vocalOnsets[this.onsetCursor]-elapsed)<=.045){
       this.rim(t,.035,.045);this.onsetCursor++;
     }
     const section=this.sectionForBar(bar),energy=this.sectionEnergy(section);
