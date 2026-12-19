@@ -9,6 +9,7 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const JOB_TTL_MS = 30 * 60 * 1000;
 const jobs = new Map();
 const generationUsage = new Map();
+const generationJobs = new Map();
 let aceStepClientPromise = null;
 async function getAceStepClient() {
   if (!aceStepClientPromise) aceStepClientPromise = Client.connect(process.env.ACESTEP_SPACE_ID || "ACE-Music/Ace-Step-v1.5").catch(error => { aceStepClientPromise = null; throw error; });
@@ -135,6 +136,64 @@ function findFileReference(value, depth = 0) {
   }
   return null;
 }
+async function createAceStepAccompaniment(audio, mime, headers) {
+  const prompt = String(headers["x-music-prompt"] || "Nigerian Afro-gospel Amapiano instrumental accompaniment. Energetic but musical kick and clap, warm gospel piano chords, deep melodic log drums and bass, syncopated shakers and percussion, uplifting melodic layers, clean modern African gospel production. Instrumental backing only; preserve the supplied lead vocal identity and phrasing.").slice(0, 1000);
+  const bpmValue = Number(headers["x-vocal-bpm"]);
+  const bpm = Number.isFinite(bpmValue) && bpmValue >= 40 && bpmValue <= 220 ? Math.round(bpmValue) : null;
+  const keyScale = String(headers["x-vocal-key"] || "").slice(0, 40);
+  const durationValue = Number(headers["x-vocal-duration"]);
+  const duration = Number.isFinite(durationValue) && durationValue >= 10 ? Math.min(600, Math.round(durationValue)) : null;
+  const client = await getAceStepClient();
+  const api = await client.view_api();
+  const named = api.named_endpoints || {};
+  const candidates = Object.entries(named);
+  const chosen = candidates.find(([name, detail]) => /vocal.?2.?bgm|vocal.?to.?bgm|vocal.*accompan|accompan.*vocal/i.test(name + " " + JSON.stringify(detail)));
+  if (!chosen) {
+    throw new Error("The public ACE-Step Space does not currently expose a discoverable Vocal2BGM endpoint. Available endpoints: " + candidates.map(([name]) => name).join(", "));
+  }
+  const [apiName, detail] = chosen;
+  const params = detail.parameters || [];
+  const fileIndex = params.findIndex(p => /file|audio/i.test(String(p.component || "")) && /vocal|audio|source|input|track/i.test(String(p.label || "")));
+  if (fileIndex < 0) throw new Error("The Vocal2BGM endpoint was found, but its vocal audio input could not be identified.");
+  const values = params.map((p, index) => {
+    const label = String(p.label || "").toLowerCase();
+    const component = String(p.component || "").toLowerCase();
+    if (index === fileIndex) return handle_file(audio);
+    if (/prompt|caption|description|style|genre/.test(label) && /textbox|text|dropdown|radio/.test(component)) return prompt;
+    if (/bpm|tempo/.test(label)) return bpm ?? p.example_input ?? p.default ?? null;
+    if (/key|scale/.test(label)) return keyScale || p.example_input || p.default || "";
+    if (/duration|length/.test(label)) return duration ?? p.example_input ?? p.default ?? null;
+    if (/task|mode/.test(label)) {
+      const choices = p.options || p.choices || [];
+      const match = choices.find(x => /vocal.?2.?bgm|vocal.*bgm/i.test(String(x)));
+      if (match) return match;
+      if (/dropdown|radio/.test(component)) return "Vocal2BGM";
+    }
+    if (p.example_input !== undefined) return p.example_input;
+    if (p.default !== undefined) return p.default;
+    if (component === "checkbox") return false;
+    if (component === "number" || component === "slider") return 0;
+    if (component === "dropdown" || component === "radio") return p.options?.[0] ?? p.choices?.[0] ?? null;
+    if (p.type === "string") return "";
+    return null;
+  });
+  const result = await client.predict(apiName, values);
+  const outputs = detail.returns || [];
+  let outputIndex = outputs.findIndex(p => /file|audio/i.test(String(p.component || "")));
+  if (outputIndex < 0) outputIndex = 0;
+  const output = result?.data?.[outputIndex] ?? result?.data?.[0];
+  const fileRef = findFileReference(output);
+  if (!fileRef) throw new Error("ACE-Step finished the request but did not return a downloadable audio file.");
+  const base = "https://ace-music-ace-step-v1-5.hf.space";
+  let fileUrl = fileRef.url || fileRef.path;
+  if (fileUrl.startsWith("/tmp/")) fileUrl = base + "/gradio_api/file=" + encodeURIComponent(fileUrl);
+  else if (fileUrl.startsWith("/file=") || fileUrl.startsWith("/gradio_api/file=")) fileUrl = base + fileUrl;
+  const audioResponse = await fetch(fileUrl, { signal: AbortSignal.timeout(90000) });
+  if (!audioResponse.ok) throw new Error("Generated audio could not be retrieved from the model host (HTTP " + audioResponse.status + ").");
+  const generated = Buffer.from(await audioResponse.arrayBuffer());
+  if (!generated.length || generated.length > 100 * 1024 * 1024) throw new Error("The generated audio is empty or exceeds the 100 MB return limit.");
+  return { audio: generated, mime: fileRef.mime_type || audioResponse.headers.get("content-type") || "audio/wav" };
+}
 function cleanName(name) {
   return String(name || "chatgpt-vocal-audio").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
 }
@@ -227,66 +286,32 @@ const server = http.createServer(async (req, res) => {
       if (!mime.startsWith("audio/") && mime !== "application/octet-stream") return json(res, 415, { error: "Upload an audio recording." });
       const audio = await readRawAudio(req);
       if (!audio.length) return json(res, 400, { error: "The vocal recording is empty." });
-      const prompt = String(req.headers["x-music-prompt"] || "Nigerian Afro-gospel Amapiano instrumental accompaniment. Energetic but musical kick and clap, warm gospel piano chords, deep melodic log drums and bass, syncopated shakers and percussion, uplifting melodic layers, clean modern African gospel production. Instrumental backing only; preserve the supplied lead vocal identity and phrasing.").slice(0, 1000);
-      const bpmValue = Number(req.headers["x-vocal-bpm"]);
-      const bpm = Number.isFinite(bpmValue) && bpmValue >= 40 && bpmValue <= 220 ? Math.round(bpmValue) : null;
-      const keyScale = String(req.headers["x-vocal-key"] || "").slice(0, 40);
-      const durationValue = Number(req.headers["x-vocal-duration"]);
-      const duration = Number.isFinite(durationValue) && durationValue >= 10 ? Math.min(600, Math.round(durationValue)) : null;
-      const client = await getAceStepClient();
-      const api = await client.view_api();
-      const named = api.named_endpoints || {};
-      const candidates = Object.entries(named);
-      const chosen = candidates.find(([name, detail]) => /vocal.?2.?bgm|vocal.?to.?bgm|vocal.*accompan|accompan.*vocal/i.test(name + " " + JSON.stringify(detail)));
-      if (!chosen) {
-        return json(res, 503, { error: "The connected public ACE-Step Space does not currently expose a discoverable Vocal2BGM API endpoint.", availableEndpoints: candidates.map(([name]) => name) });
-      }
-      const [apiName, detail] = chosen;
-      const params = detail.parameters || [];
-      const fileIndex = params.findIndex(p => /file|audio/i.test(String(p.component || "")) && /vocal|audio|source|input|track/i.test(String(p.label || "")));
-      if (fileIndex < 0) return json(res, 503, { error: "The Vocal2BGM endpoint was found, but its vocal audio input could not be identified.", endpoint: apiName, parameters: params.map(p => ({ label: p.label, component: p.component, type: p.type })) });
-      const values = params.map((p, index) => {
-        const label = String(p.label || "").toLowerCase();
-        const component = String(p.component || "").toLowerCase();
-        if (index === fileIndex) return handle_file(audio);
-        if (/prompt|caption|description|style|genre/.test(label) && /textbox|text|dropdown|radio/.test(component)) return prompt;
-        if (/bpm|tempo/.test(label)) return bpm ?? p.example_input ?? p.default ?? null;
-        if (/key|scale/.test(label)) return keyScale || p.example_input || p.default || "";
-        if (/duration|length/.test(label)) return duration ?? p.example_input ?? p.default ?? null;
-        if (/task|mode/.test(label) && Array.isArray(p.options || p.choices)) {
-          const choices = p.options || p.choices;
-          const match = choices.find(x => /vocal.?2.?bgm|vocal.*bgm/i.test(String(x)));
-          if (match) return match;
-        }
-        if (p.example_input !== undefined) return p.example_input;
-        if (p.default !== undefined) return p.default;
-        if (component === "checkbox") return false;
-        if (component === "number" || component === "slider") return 0;
-        if (component === "dropdown" || component === "radio") return p.options?.[0] ?? p.choices?.[0] ?? null;
-        if (p.type === "string") return "";
-        return null;
+      const id = randomUUID();
+      const job = { status: "queued", createdAt: Date.now(), audio: null, mime: null, error: null };
+      generationJobs.set(id, job);
+      createAceStepAccompaniment(audio, mime, req.headers).then(result => {
+        job.audio = result.audio; job.mime = result.mime; job.status = "succeeded";
+      }).catch(error => {
+        job.error = error.message || "ACE-Step generation failed."; job.status = "failed";
       });
-      const result = await client.predict(apiName, values);
-      const outputs = detail.returns || [];
-      let outputIndex = outputs.findIndex(p => /file|audio/i.test(String(p.component || "")));
-      if (outputIndex < 0) outputIndex = 0;
-      const output = result?.data?.[outputIndex] ?? result?.data?.[0];
-      const fileRef = findFileReference(output);
-      if (!fileRef) return json(res, 502, { error: "ACE-Step completed its request but did not return a downloadable audio file.", endpoint: apiName, outputTypes: outputs.map(p => p.component || p.type || "unknown") });
-      const base = "https://ace-music-ace-step-v1-5.hf.space";
-      let fileUrl = fileRef.url || fileRef.path;
-      if (fileUrl.startsWith("/tmp/")) fileUrl = base + "/gradio_api/file=" + encodeURIComponent(fileUrl);
-      else if (fileUrl.startsWith("/file=") || fileUrl.startsWith("/gradio_api/file=")) fileUrl = base + fileUrl;
-      const audioResponse = await fetch(fileUrl, { signal: AbortSignal.timeout(90000) });
-      if (!audioResponse.ok) return json(res, 502, { error: "The generated audio is ready, but the model host did not allow the studio to retrieve it.", upstreamStatus: audioResponse.status });
-      const generated = Buffer.from(await audioResponse.arrayBuffer());
-      if (!generated.length || generated.length > 100 * 1024 * 1024) return json(res, 502, { error: "The generated audio file is empty or exceeds the 100 MB return limit." });
-      const outputType = fileRef.mime_type || audioResponse.headers.get("content-type") || "audio/wav";
-      res.writeHead(200, { "Content-Type": outputType, "Content-Length": generated.length, "Content-Disposition": 'attachment; filename="holy-saint-ai-accompaniment.wav"', "Cache-Control": "no-store" });
-      return res.end(generated);
+      return json(res, 202, { jobId: id, status: "queued", pollUrl: "/v1/generate-accompaniment/" + id });
     } catch (error) {
-      return json(res, error.status || 502, { error: error.message || "ACE-Step could not generate accompaniment. The free model may be sleeping or queued." });
+      return json(res, error.status || 502, { error: error.message || "Could not accept the vocal recording." });
     }
+  }
+  const generationMatch = url.pathname.match(/^\/v1\/generate-accompaniment\/([0-9a-f-]+)(\/audio)?$/i);
+  if (req.method === "GET" && generationMatch) {
+    const job = generationJobs.get(generationMatch[1]);
+    if (!job || Date.now() - job.createdAt > 30 * 60 * 1000) {
+      generationJobs.delete(generationMatch[1]);
+      return json(res, 404, { error: "This generation job has expired. Start a new generation." });
+    }
+    if (generationMatch[2] === "/audio") {
+      if (job.status !== "succeeded" || !job.audio) return json(res, 409, { error: "The generated accompaniment is not ready yet." });
+      res.writeHead(200, { "Content-Type": job.mime || "audio/wav", "Content-Length": job.audio.length, "Content-Disposition": 'attachment; filename="holy-saint-ai-accompaniment.wav"', "Cache-Control": "no-store" });
+      return res.end(job.audio);
+    }
+    return json(res, 200, { jobId: generationMatch[1], status: job.status, error: job.error, audioUrl: job.status === "succeeded" ? "/v1/generate-accompaniment/" + generationMatch[1] + "/audio" : null });
   }
   if (req.method === "GET" && url.pathname === "/v1/model-info") {
     try {
