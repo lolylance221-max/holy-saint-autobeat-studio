@@ -17,3 +17,13 @@
 .clip-chip.active{border-color:#9b8cf7;background:#30285c}
 .clip-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .clip-actions button{flex:1;min-width:105px}
+
+.midi-roll{display:block;width:100%;height:auto;margin:14px 0;border:1px solid #343b5b;border-radius:10px;touch-action:pan-y}
+.audio-track-list{display:grid;gap:9px;margin:14px 0}
+.audio-track-row{display:grid;grid-template-columns:1fr auto;gap:9px;align-items:center;padding:12px;border:1px solid #343b5b;border-radius:10px;background:#151c31}
+.audio-track-row strong{grid-column:1/-1;overflow-wrap:anywhere}
+.audio-track-row label{display:flex;align-items:center;gap:8px;color:#aeb9d8;font-size:12px}
+.audio-track-row input[type=number]{width:76px;min-height:34px;background:#0d1427;color:#fff;border:1px solid #465078;border-radius:7px;padding:5px}
+.audio-track-row input[type=range]{max-width:110px;accent-color:#9b8cf7}
+.audio-track-row button{grid-column:1/-1}
+@media(min-width:600px){.audio-track-row{grid-template-columns:1.4fr 1fr 1fr auto}.audio-track-row strong{grid-column:auto}.audio-track-row button{grid-column:auto}}
