@@ -127,20 +127,60 @@ export async function analyseAudio(blob) {
     const buffer = await context.decodeAudioData(await blob.arrayBuffer());
     const samples = buffer.getChannelData(0);
     const frameSize = 2048;
-    const hopSize = Math.floor(buffer.sampleRate * 0.22);
+    const hopSize = Math.floor(buffer.sampleRate * 0.12);
     const pitches = [];
+    const melodyMidi = [];
+    const pitchClasses = new Array(12).fill(0);
 
     for (let start = 0; start + frameSize <= samples.length; start += hopSize) {
       const frame = samples.subarray(start, start + frameSize);
       const frequency = estimatePitchYin(frame, buffer.sampleRate);
-      if (frequency && frequency >= 65 && frequency <= 1000) pitches.push(frequency);
+      if (frequency && frequency >= 65 && frequency <= 1000) {
+        pitches.push(frequency);
+        const midi = Math.round(69 + 12 * Math.log2(frequency / 440));
+        melodyMidi.push(midi);
+        pitchClasses[(midi % 12 + 12) % 12] += 1;
+      }
     }
 
     const pitchCentre = median(pitches);
+    const keyNames = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+    const majorProfile = [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
+    const minorProfile = [6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+    let key = null, mode = "major", keyConfidence = 0, bestScore = -Infinity, secondScore = -Infinity;
+    const totalPitchFrames = pitchClasses.reduce((sum,n)=>sum+n,0);
+    if (totalPitchFrames >= 8) {
+      const mean = totalPitchFrames / 12;
+      const centered = pitchClasses.map(n => n - mean);
+      for (let root=0; root<12; root++) {
+        for (const candidateMode of ["major","minor"]) {
+          const profile = candidateMode==="major"?majorProfile:minorProfile;
+          let score=0, normA=0, normB=0;
+          for(let pc=0;pc<12;pc++){
+            const x=centered[(pc+root)%12], y=profile[pc]-profile.reduce((s,v)=>s+v,0)/12;
+            score+=x*y; normA+=x*x; normB+=y*y;
+          }
+          score/=Math.sqrt(normA*normB)||1;
+          if(score>bestScore){secondScore=bestScore;bestScore=score;key=root;mode=candidateMode;}
+          else if(score>secondScore)secondScore=score;
+        }
+      }
+      keyConfidence=Math.max(0,Math.min(1,(bestScore-secondScore)*2.5));
+    }
+    const melody = melodyMidi.filter((n,i,arr)=>i===0||n!==arr[i-1]).slice(0,48).map(n=>{
+      const names=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+      return names[(n%12+12)%12]+(Math.floor(n/12)-1);
+    });
+    const tempoResult = estimateTempo(samples, buffer.sampleRate);
     return {
-      ...(() => { const tempoResult = estimateTempo(samples, buffer.sampleRate); return { tempo: tempoResult.bpm, tempoConfidence: tempoResult.confidence }; })(),
+      tempo: tempoResult.bpm,
+      tempoConfidence: tempoResult.confidence,
       pitchName: pitchName(pitchCentre),
-      note: "Improved preliminary estimates. Pitch centre is not melody transcription or key/chord detection. Tempo is estimated automatically from vocal attacks. Free-time singing or unclear pulse can still make the estimate uncertain."
+      keyName: key===null?null:keyNames[key],
+      keyMode: mode,
+      keyConfidence,
+      melodyNotes: melody,
+      note: "Vocal note tracking and key estimation are approximate. The suggested key is inferred from the notes detected in a single vocal line; it cannot confirm the song's full chords. Tempo is estimated from vocal attacks."
     };
   } finally {
     await context.close();
