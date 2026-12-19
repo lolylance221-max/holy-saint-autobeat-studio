@@ -3,6 +3,13 @@ import { analyseAudio } from "./audio-analysis.js";
 import { GrooveEngine } from "./arrangement-engine.js";
 import { processVocal, correctVocalPitch } from "./vocal-processing.js";
 const $ = id => document.getElementById(id);
+function updateConnectionStatus(){
+  const status=$("connection-status");
+  if(status)status.textContent=navigator.onLine?"ONLINE":"OFFLINE";
+}
+updateConnectionStatus();
+window.addEventListener("online",updateConnectionStatus);
+window.addEventListener("offline",updateConnectionStatus);
 let recorder,stream,chunks=[],audioContext,analyser,meterFrame,timerFrame,startedAt,recordingBlob,playbackUrl,lastTempo=112,hasAnalysis=false,lastKeyRoot=0,lastKeyMode="major";
 const grooveEngine=new GrooveEngine();
 const recordButton=$("record-button"),stopButton=$("stop-button"),analyseButton=$("analyse-button"),playback=$("playback");
@@ -122,5 +129,5 @@ mixButton.addEventListener("click",async()=>{
 });
 
 recordButton.addEventListener("click",startRecording);stopButton.addEventListener("click",stopRecording);analyseButton.addEventListener("click",runAnalysis);
-$("connection-status").textContent=navigator.onLine?"ONLINE":"OFFLINE";window.addEventListener("online",()=>$("connection-status").textContent="ONLINE");window.addEventListener("offline",()=>$("connection-status").textContent="OFFLINE");
+updateConnectionStatus();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+"sw.js").catch(()=>{}));
