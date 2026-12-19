@@ -27,5 +27,7 @@ npm run dev
 ```
 Microphone recording requires HTTPS or localhost.
 
-## Licensing
-Verify redistribution terms before bundling third-party SoundFonts, DSP libraries, or instrument samples.
+## Instrument sound credits
+The sample-instrument preview loads GeneralUser GS-derived presets through WebAudioFont by Surikov. GeneralUser GS License v2.0 permits use in software projects and commercial music creation; the original author notes some contained samples have uncertain upstream provenance. The app credits the sound bank and does not redistribute the original SF2 bank in this repository. See the [GeneralUser GS license](https://github.com/ROCKNIX/generaluser-gs/blob/main/LICENSE.txt) and [WebAudioFont project](https://github.com/surikov/webaudiofont).
+
+The sample presets are downloaded on first use and cached by the browser service worker where supported. An initial internet connection is required. Verify all third-party asset terms again before any commercial distribution of the application.
