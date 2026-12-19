@@ -183,10 +183,12 @@ export class GrooveEngine {
     const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
     if(!Decoder||!Offline)throw new Error("Offline studio rendering is not supported in this browser. Use the latest Chrome.");
     this.stop();
-    const decoder=new Decoder();
-    let vocalBuffer;
-    try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
-    finally{await decoder.close();}
+    let vocalBuffer=options.decodedVocalBuffer||null;
+    if(!vocalBuffer){
+      const decoder=new Decoder();
+      try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
+      finally{await decoder.close();}
+    }
     const sampleRate=32000; // Mobile-friendly render rate reduces CPU and memory versus 44.1 kHz.
     const requestedClips=Array.isArray(options.vocalClips)&&options.vocalClips.length?options.vocalClips:[{start:options.clipStart,end:options.clipEnd,offset:options.clipOffset}];
     const vocalClips=requestedClips.map((clip,index)=>{
