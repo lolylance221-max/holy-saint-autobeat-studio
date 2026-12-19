@@ -12,7 +12,7 @@ updateConnectionStatus();
 window.addEventListener("online",updateConnectionStatus);
 window.addEventListener("offline",updateConnectionStatus);
 let recorder,stream,chunks=[],audioContext,analyser,meterFrame,timerFrame,startedAt,recordingBlob,playbackUrl,lastTempo=112,lastDurationSeconds=0,hasAnalysis=false,lastKeyRoot=0,lastKeyMode="major",lastMelodyMidi=[],lastMelodyEvents=[],lastVocalOnsets=[];
-let clipStart=0,clipEnd=0,clipOffset=0;
+let clipStart=0,clipEnd=0,clipOffset=0,waveformPeaks=null;
 const grooveEngine=new GrooveEngine();
 const recordButton=$("record-button"),stopButton=$("stop-button"),analyseButton=$("analyse-button"),playback=$("playback");
 function noteLabelToMidi(label){const match=/^([A-G])([#♯]?)(-?\d+)$/.exec(label);if(!match)return null;const semitones={C:0,D:2,E:4,F:5,G:7,A:9,B:11};return (Number(match[3])+1)*12+semitones[match[1]]+(match[2]?1:0);}
@@ -22,7 +22,7 @@ function monitorInput(){if(!analyser)return;const data=new Uint8Array(analyser.f
 async function startRecording(){hasAnalysis=false;lastKeyRoot=0;lastKeyMode="major";lastMelodyMidi=[];lastMelodyEvents=[];lastVocalOnsets=[];lastDurationSeconds=0;grooveTempo.disabled=true;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});audioContext=new AudioContext();const source=audioContext.createMediaStreamSource(stream);analyser=audioContext.createAnalyser();analyser.fftSize=1024;source.connect(analyser);const mimeType=["audio/webm;codecs=opus","audio/webm","audio/mp4"].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mimeType?{mimeType}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=finishRecording;recorder.start(250);startedAt=Date.now();updateTimer();monitorInput();recordButton.disabled=true;recordButton.classList.add("recording");recordButton.innerHTML="<span></span> Recording…";stopButton.disabled=false;analyseButton.disabled=true;$("recording-status").textContent="Recording";$("record-hint").textContent="Sing naturally. Keep a steady distance from your microphone."}catch(e){$("recording-status").textContent="Microphone unavailable";$("record-hint").textContent=e.message||"Check browser microphone permissions."}}
 function finishRecording(){recordingBlob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});if(playbackUrl)URL.revokeObjectURL(playbackUrl);playbackUrl=URL.createObjectURL(recordingBlob);playback.src=playbackUrl;playback.hidden=false;const ext=recordingBlob.type.includes("mp4")?"m4a":"webm";$("download-link").href=playbackUrl;$("download-link").download="holy-saint-vocal-take."+ext;$("download-link").hidden=false;analyseButton.disabled=false;$("length-value").textContent=formatTime((Date.now()-startedAt)/1000);$("recording-status").textContent="Take ready — analysing automatically";$("record-hint").textContent="Your vocal is being analysed automatically. You can build the accompaniment when analysis finishes.";recordButton.disabled=false;recordButton.classList.remove("recording");recordButton.innerHTML="<span></span> Record again";stopButton.disabled=true;$("input-meter").style.width="0";cancelAnimationFrame(meterFrame);cancelAnimationFrame(timerFrame);stream?.getTracks().forEach(t=>t.stop());audioContext?.close();runAnalysis()}
 function stopRecording(){if(recorder?.state==="recording")recorder.stop()}
-async function runAnalysis(){if(!recordingBlob)return;analyseButton.disabled=true;$("analysis-status").textContent="Analysing…";try{const r=await analyseAudio(recordingBlob);$("tempo-value").innerHTML=r.tempo?r.tempo+" <small>BPM</small>":"Unclear";if(r.tempo){lastTempo=r.tempo;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}else{lastTempo=112;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}grooveTempo.disabled=false;$("pitch-value").textContent=r.pitchName||"Unclear";$("key-value").textContent=r.keyName?(r.keyName+" "+(r.keyMode==="minor"?"minor":"major")):"Unclear";if(r.keyName){const roots=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];lastKeyRoot=roots.indexOf(r.keyName);lastKeyMode=r.keyMode||"major";}lastDurationSeconds=Number(r.duration)||0;if(!clipEnd){clipStart=0;clipEnd=lastDurationSeconds;}else{clipStart=Math.min(clipStart,Math.max(0,lastDurationSeconds-.1));clipEnd=Math.max(clipStart+.1,Math.min(clipEnd,lastDurationSeconds));}syncTimeline();lastMelodyMidi=(r.melodyNotes||[]).map(noteLabelToMidi).filter(Number.isFinite).slice(0,48);lastMelodyEvents=Array.isArray(r.melodyEvents)?r.melodyEvents:[];lastVocalOnsets=Array.isArray(r.vocalOnsets)?r.vocalOnsets:[];const melodyText=(r.melodyNotes||[]).slice(0,24).join(" · ");$("melody-value").textContent=melodyText?"Detected vocal notes (approx.): "+melodyText:"The melody could not be tracked clearly in this take."; $("analysis-status").textContent="Analysis complete";$("analysis-note").textContent=r.note+(r.keyName?" Estimated-key confidence: "+Math.round((r.keyConfidence||0)*100)+"%.":"")+(r.tempo? (r.tempoConfidence<0.18?" The tempo confidence is low, so the beat may need a later correction.":""):" No clear pulse was detected, so the studio will use a 112 BPM starting tempo.")}catch(e){$("analysis-status").textContent="Analysis failed";$("analysis-note").textContent=e.message||"Could not analyse this recording."}finally{analyseButton.disabled=false}}
+async function runAnalysis(){if(!recordingBlob)return;analyseButton.disabled=true;$("analysis-status").textContent="Analysing…";try{const r=await analyseAudio(recordingBlob);$("tempo-value").innerHTML=r.tempo?r.tempo+" <small>BPM</small>":"Unclear";if(r.tempo){lastTempo=r.tempo;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}else{lastTempo=112;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}grooveTempo.disabled=false;$("pitch-value").textContent=r.pitchName||"Unclear";$("key-value").textContent=r.keyName?(r.keyName+" "+(r.keyMode==="minor"?"minor":"major")):"Unclear";if(r.keyName){const roots=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];lastKeyRoot=roots.indexOf(r.keyName);lastKeyMode=r.keyMode||"major";}lastDurationSeconds=Number(r.duration)||0;await loadWaveform(recordingBlob);if(!clipEnd){clipStart=0;clipEnd=lastDurationSeconds;}else{clipStart=Math.min(clipStart,Math.max(0,lastDurationSeconds-.1));clipEnd=Math.max(clipStart+.1,Math.min(clipEnd,lastDurationSeconds));}syncTimeline();lastMelodyMidi=(r.melodyNotes||[]).map(noteLabelToMidi).filter(Number.isFinite).slice(0,48);lastMelodyEvents=Array.isArray(r.melodyEvents)?r.melodyEvents:[];lastVocalOnsets=Array.isArray(r.vocalOnsets)?r.vocalOnsets:[];const melodyText=(r.melodyNotes||[]).slice(0,24).join(" · ");$("melody-value").textContent=melodyText?"Detected vocal notes (approx.): "+melodyText:"The melody could not be tracked clearly in this take."; $("analysis-status").textContent="Analysis complete";$("analysis-note").textContent=r.note+(r.keyName?" Estimated-key confidence: "+Math.round((r.keyConfidence||0)*100)+"%.":"")+(r.tempo? (r.tempoConfidence<0.18?" The tempo confidence is low, so the beat may need a later correction.":""):" No clear pulse was detected, so the studio will use a 112 BPM starting tempo.")}catch(e){$("analysis-status").textContent="Analysis failed";$("analysis-note").textContent=e.message||"Could not analyse this recording."}finally{analyseButton.disabled=false}}
 
 
 const trimIn=$("clip-trim-in"),trimOut=$("clip-trim-out"),clipMove=$("clip-move");
@@ -34,15 +34,53 @@ function syncTimeline(){
   if($("clip-range-label"))$("clip-range-label").textContent=(clipStart.toFixed(2)+"s – "+(clipEnd||duration).toFixed(2)+"s · starts at "+clipOffset.toFixed(2)+"s");
   drawTimeline();
 }
+async function loadWaveform(blob){
+  waveformPeaks=null;drawTimeline();
+  if(!blob)return;
+  let decoder;
+  try{
+    decoder=new (window.AudioContext||window.webkitAudioContext)();
+    const buffer=await decoder.decodeAudioData(await blob.arrayBuffer());
+    const samples=buffer.getChannelData(0),count=900,peaks=new Float32Array(count);
+    const bucketSize=Math.max(1,Math.floor(samples.length/count));
+    for(let i=0;i<count;i++){
+      const start=i*bucketSize,end=Math.min(samples.length,start+bucketSize);
+      let peak=0;
+      for(let j=start;j<end;j++){const value=Math.abs(samples[j]);if(value>peak)peak=value;}
+      peaks[i]=peak;
+    }
+    waveformPeaks=peaks;
+    lastDurationSeconds=buffer.duration;
+    syncTimeline();
+  }catch(error){waveformPeaks=null;drawTimeline();}
+  finally{if(decoder&&decoder.state!=="closed")await decoder.close().catch(()=>{});}
+}
 function drawTimeline(){
   const canvas=$("timeline-waveform");if(!canvas)return;
   const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
   ctx.fillStyle="#101528";ctx.fillRect(0,0,w,h);
-  const duration=Math.max(1,lastDurationSeconds||0),left=clipOffset/duration*w,right=(clipOffset+(clipEnd||duration)-clipStart)/duration*w;
-  ctx.fillStyle="#6d5ce7";ctx.fillRect(Math.max(0,left),12,Math.max(2,Math.min(w,right)-Math.max(0,left)),h-24);
+  const duration=Math.max(1,lastDurationSeconds||0),sourceEnd=clipEnd||duration;
+  const left=Math.max(0,clipOffset/duration*w),right=Math.min(w,(clipOffset+sourceEnd-clipStart)/duration*w);
+  const clipWidth=Math.max(0,right-left);
+  ctx.fillStyle="#6d5ce7";ctx.fillRect(left,12,clipWidth,h-24);
   ctx.strokeStyle="#c5bbff";ctx.lineWidth=1;
   for(let x=0;x<w;x+=w/8){ctx.beginPath();ctx.moveTo(x,8);ctx.lineTo(x,h-8);ctx.stroke();}
-  ctx.fillStyle="#fff";ctx.font="11px system-ui";ctx.fillText("VOCAL CLIP",Math.max(8,left+8),h/2+4);
+  if(waveformPeaks&&clipWidth>0){
+    ctx.save();ctx.beginPath();ctx.rect(left,12,clipWidth,h-24);ctx.clip();
+    ctx.strokeStyle="#f0edff";ctx.lineWidth=1;
+    const mid=h/2,amp=h*.39,sourceSpan=Math.max(.01,sourceEnd-clipStart);
+    for(let x=Math.floor(left);x<Math.ceil(right);x++){
+      const progress=Math.max(0,Math.min(1,(x-left)/Math.max(1,clipWidth)));
+      const sourceTime=clipStart+progress*sourceSpan;
+      const index=Math.min(waveformPeaks.length-1,Math.floor(sourceTime/duration*waveformPeaks.length));
+      const peak=waveformPeaks[index]||0,bar=Math.max(1,peak*amp);
+      ctx.beginPath();ctx.moveTo(x,mid-bar);ctx.lineTo(x,mid+bar);ctx.stroke();
+    }
+    ctx.restore();
+  }else{
+    ctx.fillStyle="#d8d2ff";ctx.font="11px system-ui";ctx.fillText("WAVEFORM WILL APPEAR AFTER ANALYSIS",Math.max(8,left+8),h/2+4);
+  }
+  ctx.fillStyle="#fff";ctx.font="11px system-ui";ctx.fillText("VOCAL",Math.max(8,left+8),22);
 }
 [trimIn,trimOut,clipMove].forEach(el=>el?.addEventListener("input",()=>{
   if(el===trimIn){clipStart=Number(trimIn.value);if(clipStart>=Number(trimOut.value))trimOut.value=Math.min(Number(trimOut.max),clipStart+.1);}
@@ -89,7 +127,7 @@ async function loadProject(){
   try{
     const project=await projectDBAction("get");
     if(!project){$("project-status").textContent="No saved project was found on this device.";return;}
-    recordingBlob=project.audio;clipStart=Number(project.clipStart)||0;clipEnd=Number(project.clipEnd)||0;clipOffset=Number(project.clipOffset)||0;
+    recordingBlob=project.audio;waveformPeaks=null;clipStart=Number(project.clipStart)||0;clipEnd=Number(project.clipEnd)||0;clipOffset=Number(project.clipOffset)||0;
     if(playbackUrl)URL.revokeObjectURL(playbackUrl);
     playbackUrl=URL.createObjectURL(recordingBlob);playback.src=playbackUrl;playback.hidden=false;
     $("project-name").value=project.name||"My Holy Saint Project";
