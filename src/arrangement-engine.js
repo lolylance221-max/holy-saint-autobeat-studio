@@ -120,6 +120,7 @@ export class GrooveEngine {
     if(!Number.isFinite(duration)||duration<=0||duration>600)throw new Error("The vocal must be between 1 second and 10 minutes long.");
     this.ctx=new Offline(2,Math.ceil((duration+tailSeconds)*sampleRate),sampleRate);
     const ctx=this.ctx;
+    this.soloStem=options.soloStem||"all";
     this.master=ctx.createGain();
     const highpass=ctx.createBiquadFilter();highpass.type="highpass";highpass.frequency.value=28;
     const lowShelf=ctx.createBiquadFilter();lowShelf.type="lowshelf";lowShelf.frequency.value=110;lowShelf.gain.value=-.35;
@@ -129,7 +130,7 @@ export class GrooveEngine {
     const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=this.soloStem==="all"?-2.5:0;limiter.knee.value=0;limiter.ratio.value=this.soloStem==="all"?12:1;limiter.attack.value=.003;limiter.release.value=.12;
     if(this.soloStem!=="all"){glue.threshold.value=0;glue.ratio.value=1;}
     this.master.connect(highpass);highpass.connect(lowShelf);lowShelf.connect(mud);mud.connect(air);air.connect(glue);glue.connect(limiter);limiter.connect(ctx.destination);
-    this.musicBus=ctx.createGain();this.musicBus.gain.value=.78;this.musicBus.connect(this.master);this.soloStem=options.soloStem||"all";this.setupTrackBuses(ctx);
+    this.musicBus=ctx.createGain();this.musicBus.gain.value=.78;this.musicBus.connect(this.master);this.setupTrackBuses(ctx);
     this.bpm=Math.max(40,Math.min(220,Number(options.bpm)||112));
     this.style=options.style||"afrobeats";
     this.keyRoot=((Number(options.keyRoot)||0)%12+12)%12;
