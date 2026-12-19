@@ -1,0 +1,19 @@
+name: Inspect ACE-Step Gradio API
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/inspect-ace-step.yml"
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Inspect generation endpoint schema
+        run: |
+          node --input-type=module <<'NODE'
+          const config=await (await fetch("https://ace-music-ace-step-v1-5.hf.space/config")).json();
+          const components=new Map((config.components||[]).map(c=>[c.id,c]));
+          const deps=(config.dependencies||[]).filter(d=>/generation_wrapper|generate/i.test(d.api_name||""));
+          console.log(JSON.stringify(deps.map(d=>({api_name:d.api_name,inputs:(d.inputs||[]).map(id=>{const c=components.get(id);return{id,type:c?.type,label:c?.props?.label||"",value:c?.props?.value,choices:c?.props?.choices||null}}),outputs:(d.outputs||[]).map(id=>{const c=components.get(id);return{id,type:c?.type,label:c?.props?.label||""}})})),null,2));
+          NODE
