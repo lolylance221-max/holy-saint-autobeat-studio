@@ -153,7 +153,7 @@ async function generateAIBacking(){
     const audioBase64=dataUrl.split(",")[1]||"";
     status.textContent="Connecting to free music model…";
     const submitted=await fetch(bridge+"/v1/ace/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-      audioBase64,mimeType:recordingBlob.type||"audio/wav",prompt,
+      audioBase64,mimeType:recordingBlob.type||"audio/wav",fileName:recordingBlob.name||"holy-saint-vocal.wav",prompt,
       bpm:Math.max(30,Math.min(300,Math.round(lastTempo||112))),
       duration:Math.max(10,Math.min(600,Math.round(lastDurationSeconds||180))),
       key:/^(Unclear|—|N\/A)$/i.test($("key-value")?.textContent||"")?"":$("key-value")?.textContent||""
