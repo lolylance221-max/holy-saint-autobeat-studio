@@ -183,7 +183,7 @@ export class GrooveEngine {
     this.ctx=new Audio();await this.ctx.resume();this.trackLevels={...trackLevels};this.trackControls={...trackControls};
     this.master=this.ctx.createGain();this.master.gain.value=.95;this.master.connect(this.ctx.destination);this.musicBus=this.ctx.createGain();this.musicBus.gain.value=.72;this.musicBus.connect(this.master);this.soloStem="all";this.setupTrackBuses(this.ctx);
     this.generationSeed=Math.floor(Math.random()*1000000000);this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.melodySourceOffset=0;this.midiNotes=Array.isArray(midiNotes)?midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];this.drumPattern=drumPattern&&typeof drumPattern==="object"?drumPattern:null;this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil(durationSeconds*this.bpm/240)):0;this.step=0;
-    try{await this.loadInstruments(style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);if(this.harmonyEnabled)await this.loadPreset("choir");}
+    try{const mobileDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");if(mobileDevice){this.player=null;this.presets={};}else{await this.loadInstruments(style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);if(this.harmonyEnabled)await this.loadPreset("choir");}}
     catch(error){this.player=null;this.presets={};this.stop();throw error;}
     // Start the arrangement clock only after every required sample has loaded.
     // This keeps vocal melody events and onset accents aligned with playback.
@@ -233,6 +233,23 @@ export class GrooveEngine {
     }
     const duration=Math.max(...vocalClips.map(clip=>clip.offset+clip.end-clip.start),...audioTrackBuffers.map(track=>track.offset+track.buffer.duration)),tailSeconds=2.5;
     if(!Number.isFinite(duration)||duration<=0||duration>600)throw new Error("The vocal must be between 1 second and 10 minutes long.");
+    if(mobileDevice){
+      options.onProgress?.("Preparing phone-friendly live render…");
+      const captured=await this.exportMix(blob,{...options,decodedVocalBuffer:vocalBuffer,durationSeconds:duration});
+      options.onProgress?.("Converting phone recording to WAV…");
+      const decoder=new Decoder();
+      let liveBuffer;
+      try{liveBuffer=await decoder.decodeAudioData(await captured.arrayBuffer());}
+      finally{await decoder.close();}
+      options.onProgress?.("Finalising WAV export…");
+      let livePeak=0;
+      for(let channel=0;channel<liveBuffer.numberOfChannels;channel++){
+        const data=liveBuffer.getChannelData(channel);
+        for(let i=0;i<data.length;i++)livePeak=Math.max(livePeak,Math.abs(data[i]));
+      }
+      const liveGain=livePeak>0.000001&&options.normalize!==false?Math.min(2.5,Math.pow(10,-1/20)/livePeak):1;
+      return encodeStudioWav(liveBuffer,liveGain);
+    }
     // Estimate vocal loudness from active 20 ms frames only, ignoring silence.
     // This creates a sensible starting vocal level before the final bus limiter.
     let activeEnergy=0,activeSamples=0;
@@ -369,6 +386,7 @@ export class GrooveEngine {
       try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
       finally{await decoder.close();}
     }
+    options.onProgress?.("Building the backing arrangement…");
     await this.start({...options,durationSeconds:options.durationSeconds||vocalBuffer.duration});
     const ctx=this.ctx;
     const capture=ctx.createMediaStreamDestination();
@@ -385,7 +403,7 @@ export class GrooveEngine {
       bus.cancelScheduledValues(startAt);
       bus.setValueAtTime(0.72,startAt);
       const sampleRate=vocalBuffer.sampleRate;
-      const frameSize=Math.max(1,Math.round(sampleRate*0.02));
+      const frameSize=Math.max(1,Math.round(sampleRate*0.20));
       const mono=Array.from({length:vocalBuffer.numberOfChannels},(_,i)=>vocalBuffer.getChannelData(i));
       for(let offset=0;offset<vocalBuffer.length;offset+=frameSize){
         const end=Math.min(vocalBuffer.length,offset+frameSize);
@@ -406,7 +424,7 @@ export class GrooveEngine {
       recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
       recorder.onerror=()=>{finish();reject(new Error("The browser could not record the final mix. Try Chrome on Android."));};
       recorder.onstop=()=>{const result=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});finish();resolve(result);};
-      vocal.onended=()=>{setTimeout(()=>{if(recorder.state!=="inactive")recorder.stop();},350);};
+      vocal.onended=()=>{options.onProgress?.("Finishing the phone recording…");setTimeout(()=>{if(recorder.state!=="inactive")recorder.stop();},350);};
       try{recorder.start(250);vocal.start(ctx.currentTime+0.12);}
       catch(error){finish();reject(error);}
     });
