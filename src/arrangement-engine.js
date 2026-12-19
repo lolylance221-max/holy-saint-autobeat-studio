@@ -389,13 +389,35 @@ export class GrooveEngine {
     options.onProgress?.("Building the backing arrangement…");
     await this.start({...options,durationSeconds:options.durationSeconds||vocalBuffer.duration});
     const ctx=this.ctx;
+    // Reset the live scheduler immediately before capture so the backing starts
+    // at the same point as the recorded vocal, not while setup is still running.
+    if(this.timer)clearInterval(this.timer);
+    this.timer=null;
+    this.nextTime=ctx.currentTime+.12;
+    this.songStartTime=this.nextTime;
+    this.step=0;this.harmonyCursor=0;this.onsetCursor=0;
     const capture=ctx.createMediaStreamDestination();
     this.master.connect(capture);
-    const vocal=ctx.createBufferSource();
     const vocalGain=ctx.createGain();
-    vocal.buffer=vocalBuffer;
     vocalGain.gain.value=0.92;
-    vocal.connect(vocalGain);vocalGain.connect(this.master);
+    vocalGain.connect(this.master);
+    const requested=Array.isArray(options.vocalClips)&&options.vocalClips.length?options.vocalClips:[{start:options.clipStart||0,end:options.clipEnd||vocalBuffer.duration,offset:options.clipOffset||0}];
+    const clips=requested.map(clip=>({start:Math.max(0,Math.min(vocalBuffer.duration-.05,Number(clip.start)||0)),end:Math.max(0,Math.min(vocalBuffer.duration,Number(clip.end)||vocalBuffer.duration)),offset:Math.max(0,Math.min(300,Number(clip.offset)||0))})).filter(clip=>clip.end-clip.start>=.05);
+    if(!clips.length)throw new Error("Add at least one valid vocal clip before rendering.");
+    const startAt=ctx.currentTime+.12;
+    let ended=0;
+    const sources=clips.map(clip=>{
+      const source=ctx.createBufferSource();
+      source.buffer=vocalBuffer;source.connect(vocalGain);
+      source.onended=()=>{
+        ended++;
+        if(ended===sources.length){
+          options.onProgress?.("Finishing the phone recording…");
+          setTimeout(()=>{if(recorder.state!=="inactive")recorder.stop();},350);
+        }
+      };
+      return {source,clip};
+    });
     // Duck the accompaniment slightly under strong vocal phrases.
     if(this.musicBus){
       const bus=this.musicBus.gain;
@@ -424,8 +446,13 @@ export class GrooveEngine {
       recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
       recorder.onerror=()=>{finish();reject(new Error("The browser could not record the final mix. Try Chrome on Android."));};
       recorder.onstop=()=>{const result=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});finish();resolve(result);};
-      vocal.onended=()=>{options.onProgress?.("Finishing the phone recording…");setTimeout(()=>{if(recorder.state!=="inactive")recorder.stop();},350);};
-      try{recorder.start(250);vocal.start(ctx.currentTime+0.12);}
+      try{
+        recorder.start(250);
+        for(const item of sources){
+          const length=item.clip.end-item.clip.start;
+          item.source.start(startAt+item.clip.offset,item.clip.start,length);
+        }
+      }
       catch(error){finish();reject(error);}
     });
   }
