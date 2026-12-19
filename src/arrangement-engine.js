@@ -52,7 +52,7 @@ export class GrooveEngine {
     if(!Audio)throw new Error("Web Audio is not supported in this browser.");
     this.ctx=new Audio();await this.ctx.resume();
     this.master=this.ctx.createGain();this.master.gain.value=.72;this.master.connect(this.ctx.destination);
-    this.bpm=Math.max(70,Math.min(180,Number(bpm)||112));this.style=style;this.step=0;this.nextTime=this.ctx.currentTime+.08;
+    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.step=0;this.nextTime=this.ctx.currentTime+.08;
     try{await this.loadInstruments(style);}
     catch(error){this.player=null;this.presets={};this.stop();throw error;}
     this.timer=setInterval(()=>this.schedule(),25);
