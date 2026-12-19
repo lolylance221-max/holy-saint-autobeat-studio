@@ -713,8 +713,15 @@ export class GrooveEngine {
       const attackTime=t+Math.max(0,attack-elapsed);
       this.rim(attackTime,.035,.045);
       const previous=this.lastVocalKickTime??-10;
-      if(attack-previous>=.24){
-        this.kick(attackTime,1.12);
+      const beatPeriod=60/this.bpm;
+      const beatOffset=((attack-(this.beatPhase||0))%beatPeriod+beatPeriod)%beatPeriod;
+      const distanceToBeat=Math.min(beatOffset,beatPeriod-beatOffset);
+      const previousOnset=this.vocalOnsets[this.onsetCursor-1];
+      const phraseStart=!Number.isFinite(previousOnset)||attack-previousOnset>=.42;
+      // Only reinforce clear phrase starts that sit on the song's beat grid.
+      // This keeps kicks musical instead of firing on every syllable.
+      if(phraseStart&&distanceToBeat<=Math.min(.12,beatPeriod*.16)&&attack-previous>=.48){
+        this.kick(attackTime,1.18);
         this.lastVocalKickTime=attack;
         vocalAttack=true;
       }
