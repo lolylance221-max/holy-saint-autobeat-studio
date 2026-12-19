@@ -364,7 +364,9 @@ export class GrooveEngine {
       // Start the generated groove on the phase inferred from the singer's attacks.
       // The vocal itself remains at its original timeline position.
       for(let step=0;step<totalSteps;step++){
-        const eventTime=this.songStartTime+this.beatPhase+step*sixteenth;
+        const stepInBar=step%16;
+        const swing=[2,6,10,14].includes(stepInBar)?Math.min(.035,60/this.bpm*.055):0;
+        const eventTime=this.songStartTime+this.beatPhase+step*sixteenth+swing;
         if(eventTime>this.songStartTime+duration)break;
         this.step=step;
         this.playStep(step%16,eventTime,Math.floor(step/16));
@@ -503,7 +505,10 @@ export class GrooveEngine {
     while(this.nextTime<this.ctx.currentTime+.12){
       const bar=Math.floor(this.step/16),s=this.step%16;
       this.playStep(s,this.nextTime,bar);
-      this.step++;this.nextTime+=sixteenth;
+      // A gentle 8th-note swing gives hats, shakers and syncopated bass a more
+      // human pocket while the main kick/downbeats remain locked to the vocal.
+      const swung=[2,6,10,14].includes(s)?Math.min(.035,60/this.bpm*.055):0;
+      this.step++;this.nextTime+=sixteenth+swung;
     }
   }
   tone(freq,time,duration,type="sine",gain=.12,filter=900){
@@ -810,6 +815,11 @@ export class GrooveEngine {
     }
     if(this.style==="amapiano"&&!intro&&!outro&&[0,8].includes(s)){
       chord.forEach(n=>this.sample("electricPiano",n+12,t,.8,(chorus?.17:.12)*energy));
+    }
+    // Light offbeat chord answers add the warm, bouncy Amapiano pocket.
+    // Keep them quiet and skip them whenever the singer is active.
+    if(this.style==="amapiano"&&!intro&&!outro&&!vocalBusy&&[6,14].includes(s)){
+      chord.slice(0,3).forEach(n=>this.sample("electricPiano",n+12,t,.34,.075*energy));
     }
     if(!intro&&!outro){
       const percSteps=this.style==="highlife"?[2,6,10,14]:this.style==="gospel"?[3,7,11,15]:[2,5,9,13];
