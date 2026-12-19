@@ -93,6 +93,34 @@ tuneButton.addEventListener("click",async()=>{
   }finally{tuneButton.disabled=false;}
 });
 
+
+const mixButton=$("mix-song-button"),mixPlayback=$("mix-playback"),mixDownload=$("mix-download");
+let mixUrl=null;
+mixButton.addEventListener("click",async()=>{
+  if(!recordingBlob){$("mix-status").textContent="Record a vocal first";$("mix-note").textContent="Record and analyse your singing before creating the finished mix.";return;}
+  if(!hasAnalysis){$("mix-status").textContent="Analysing vocal…";await runAnalysis();}
+  mixButton.disabled=true;
+  $("mix-status").textContent="Polishing and mixing…";
+  $("mix-note").textContent="Applying the vocal polish, loading the African instruments and recording the combined performance. Keep this page open until export finishes.";
+  try{
+    const polished=await processVocal(recordingBlob);
+    const selectedStyle=activeStyle();
+    const result=await grooveEngine.exportMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode});
+    if(mixUrl)URL.revokeObjectURL(mixUrl);
+    mixUrl=URL.createObjectURL(result);
+    mixPlayback.src=mixUrl;mixPlayback.hidden=false;
+    mixDownload.href=mixUrl;
+    mixDownload.download="holy-saint-mixed-song.webm";
+    mixDownload.hidden=false;
+    $("mix-status").textContent="Your mix is ready";
+    $("mix-note").textContent="The processed vocal and "+styleLabel(selectedStyle)+" accompaniment have been combined. This first mix export is WebM/Opus; review the balance before release. It is not yet a mastered WAV/MP3.";
+  }catch(error){
+    grooveEngine.stop();
+    $("mix-status").textContent="Mix export failed";
+    $("mix-note").textContent=error.message||"Try again in Chrome with the page kept open.";
+  }finally{mixButton.disabled=false;}
+});
+
 recordButton.addEventListener("click",startRecording);stopButton.addEventListener("click",stopRecording);analyseButton.addEventListener("click",runAnalysis);
 $("connection-status").textContent=navigator.onLine?"ONLINE":"OFFLINE";window.addEventListener("online",()=>$("connection-status").textContent="ONLINE");window.addEventListener("offline",()=>$("connection-status").textContent="OFFLINE");
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+"sw.js").catch(()=>{}));
