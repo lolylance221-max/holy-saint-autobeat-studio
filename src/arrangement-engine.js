@@ -605,7 +605,10 @@ export class GrooveEngine {
       highlife:[[0,8],[0,6,12],[0,8,14],[0,7,12]],
       gospel:[[0,6,8,14],[0,4,8,12],[0,7,8,14],[0,6,10,12,14]]
     };
-    // Rotate the groove phrase for each new generation, then shift it every four bars.\n    // This prevents every uploaded vocal from receiving the same four-bar drum loop.\n    const phraseShift=this.generationSeed%4;\n    const kicks=(patterns[this.style]||patterns.afrobeats)[(bar+phraseShift+Math.floor(bar/4))%4];
+    // Rotate the groove phrase for each new generation, then shift it every four bars.
+    // This prevents every uploaded vocal from receiving the same four-bar drum loop.
+    const phraseShift=this.generationSeed%4;
+    const kicks=(patterns[this.style]||patterns.afrobeats)[(bar+phraseShift+Math.floor(bar/4))%4];
     const rack=this.drumPattern;
     const has=(name,defaults)=>Array.isArray(rack?.[name])?rack[name].includes(s):defaults;
     if(!intro&&!outro&&(rack?has("kick",false):kicks.includes(s)))this.kick(t,(fill&&s>=12?1.1:1)*energy);
@@ -617,7 +620,9 @@ export class GrooveEngine {
       if(rack?has("shaker",false):defaultShaker)this.shaker(t,.04,.04*energy);
     }
     const bassMidi=this.bassNoteForBar(bar);
-    const bassGrooveShift=this.generationSeed%2;\n    const bassSteps=this.style==="amapiano"?[[0,3,7,10,14],[0,2,7,11,14]][bassGrooveShift]:[[0,6,10,14],[0,5,10,13]][bassGrooveShift];\n    if(!intro&&!outro&&bassSteps.includes(s)){
+    const bassGrooveShift=this.generationSeed%2;
+    const bassSteps=this.style==="amapiano"?[[0,3,7,10,14],[0,2,7,11,14]][bassGrooveShift]:[[0,6,10,14],[0,5,10,13]][bassGrooveShift];
+    if(!intro&&!outro&&bassSteps.includes(s)){
       const note=bassMidi+((s===10||s===14)?12:0);
       this.sample(this.style==="amapiano"?"synthBass":"bass",note,t,.42,(this.style==="amapiano"?.46:.40)*energy);
     }
