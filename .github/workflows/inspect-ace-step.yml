@@ -7,18 +7,27 @@ on:
 jobs:
   inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: npm install --ignore-scripts
-      - name: Inspect public model API
+      - name: Fetch live Gradio configuration
         run: |
           node --input-type=module <<'NODE'
-          import { Client } from "@gradio/client";
-          const client = await Client.connect("ACE-Music/Ace-Step-v1.5");
-          const api = await client.view_api();
-          console.log(JSON.stringify(api, null, 2));
+          const url = "https://ace-music-ace-step-v1-5.hf.space/config";
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 90000);
+          try {
+            const response = await fetch(url, { signal: controller.signal });
+            console.log("HTTP", response.status);
+            const config = await response.json();
+            const components = new Map((config.components || []).map(item => [item.id, item]));
+            const endpoints = (config.dependencies || []).map(dep => ({
+              api_name: dep.api_name || null,
+              inputs: (dep.inputs || []).map(id => { const c=components.get(id); return {id,type:c?.type,label:c?.props?.label||c?.props?.name||"",choices:c?.props?.choices||null}; }),
+              outputs: (dep.outputs || []).map(id => { const c=components.get(id); return {id,type:c?.type,label:c?.props?.label||c?.props?.name||""}; })
+            }));
+            console.log(JSON.stringify({version:config.version,endpoints}, null, 2));
+          } catch (error) {
+            console.error("CONFIG_FETCH_ERROR", error.message);
+            process.exitCode = 1;
+          } finally { clearTimeout(timer); }
           NODE
