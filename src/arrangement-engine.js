@@ -26,7 +26,7 @@ function loadScript(url){
   });
 }
 export class GrooveEngine {
-  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.keyRoot=0;this.keyMode="major";this.master=null;this.player=null;this.presets={};}
+  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.keyRoot=0;this.keyMode="major";this.master=null;this.musicBus=null;this.player=null;this.presets={};this.musicBus=null;}
   async loadPreset(key){
     if(this.presets[key])return this.presets[key];
     const p=PRESETS[key];if(!p)return null;
@@ -51,7 +51,7 @@ export class GrooveEngine {
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)throw new Error("Web Audio is not supported in this browser.");
     this.ctx=new Audio();await this.ctx.resume();
-    this.master=this.ctx.createGain();this.master.gain.value=.72;this.master.connect(this.ctx.destination);
+    this.master=this.ctx.createGain();this.master.gain.value=.95;this.master.connect(this.ctx.destination);this.musicBus=this.ctx.createGain();this.musicBus.gain.value=.72;this.musicBus.connect(this.master);
     this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.step=0;this.nextTime=this.ctx.currentTime+.08;
     try{await this.loadInstruments(style);}
     catch(error){this.player=null;this.presets={};this.stop();throw error;}
@@ -74,6 +74,25 @@ export class GrooveEngine {
     vocal.buffer=vocalBuffer;
     vocalGain.gain.value=0.92;
     vocal.connect(vocalGain);vocalGain.connect(this.master);
+    // Duck the accompaniment slightly under strong vocal phrases.
+    if(this.musicBus){
+      const bus=this.musicBus.gain;
+      const startAt=ctx.currentTime+0.12;
+      bus.cancelScheduledValues(startAt);
+      bus.setValueAtTime(0.72,startAt);
+      const sampleRate=vocalBuffer.sampleRate;
+      const frameSize=Math.max(1,Math.round(sampleRate*0.02));
+      const mono=Array.from({length:vocalBuffer.numberOfChannels},(_,i)=>vocalBuffer.getChannelData(i));
+      for(let offset=0;offset<vocalBuffer.length;offset+=frameSize){
+        const end=Math.min(vocalBuffer.length,offset+frameSize);
+        let energy=0,count=0;
+        for(let channel=0;channel<mono.length;channel++){
+          for(let i=offset;i<end;i++){const value=mono[channel][i];energy+=value*value;count++;}
+        }
+        const rms=Math.sqrt(energy/Math.max(1,count));
+        bus.setTargetAtTime(rms>0.035?0.43:0.72,startAt+offset/sampleRate,0.045);
+      }
+    }
     const mime=["audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t));
     const recorder=new MediaRecorder(capture.stream,mime?{mimeType:mime}:undefined);
     return await new Promise((resolve,reject)=>{
@@ -102,17 +121,17 @@ export class GrooveEngine {
     o.type=type;o.frequency.setValueAtTime(freq,time);f.type="lowpass";f.frequency.value=filter;
     g.gain.setValueAtTime(.0001,time);g.gain.exponentialRampToValueAtTime(gain,time+.012);
     g.gain.exponentialRampToValueAtTime(.0001,time+duration);
-    o.connect(f);f.connect(g);g.connect(this.master);o.start(time);o.stop(time+duration+.03);
+    o.connect(f);f.connect(g);g.connect(this.musicBus||this.master);o.start(time);o.stop(time+duration+.03);
   }
   sample(key,midi,time,duration,volume=.5){
     const preset=this.presets[key];
-    if(preset&&this.player&&this.ctx)this.player.queueWaveTable(this.ctx,this.master,preset,time,midi,duration,volume);
+    if(preset&&this.player&&this.ctx)this.player.queueWaveTable(this.ctx,this.musicBus||this.master,preset,time,midi,duration,volume);
   }
   kick(time,power=1){
     const c=this.ctx,o=c.createOscillator(),g=c.createGain();o.type="sine";
     o.frequency.setValueAtTime(125,time);o.frequency.exponentialRampToValueAtTime(42,time+.13);
     g.gain.setValueAtTime(.7*power,time);g.gain.exponentialRampToValueAtTime(.001,time+.22);
-    o.connect(g);g.connect(this.master);o.start(time);o.stop(time+.23);
+    o.connect(g);g.connect(this.musicBus||this.master);o.start(time);o.stop(time+.23);
   }
   noise(time,duration,gain,frequency){
     const c=this.ctx,n=Math.floor(c.sampleRate*duration),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
@@ -120,7 +139,7 @@ export class GrooveEngine {
     const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
     s.buffer=b;f.type="highpass";f.frequency.value=frequency;g.gain.setValueAtTime(gain,time);
     g.gain.exponentialRampToValueAtTime(.001,time+duration);
-    s.connect(f);f.connect(g);g.connect(this.master);s.start(time);
+    s.connect(f);f.connect(g);g.connect(this.musicBus||this.master);s.start(time);
   }
   chordForBar(bar){
     const degrees=this.keyMode==="minor"?[0,7,8,3]:[0,7,9,5];
