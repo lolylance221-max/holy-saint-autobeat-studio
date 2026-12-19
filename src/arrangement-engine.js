@@ -26,7 +26,7 @@ function loadScript(url){
   });
 }
 export class GrooveEngine {
-  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.keyRoot=0;this.keyMode="major";this.master=null;this.musicBus=null;this.player=null;this.presets={};this.musicBus=null;}
+  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.keyRoot=0;this.keyMode="major";this.master=null;this.musicBus=null;this.player=null;this.presets={};}
   async loadPreset(key){
     if(this.presets[key])return this.presets[key];
     const p=PRESETS[key];if(!p)return null;
@@ -57,7 +57,7 @@ export class GrooveEngine {
     catch(error){this.player=null;this.presets={};this.stop();throw error;}
     this.timer=setInterval(()=>this.schedule(),25);
   }
-  stop(){if(this.timer)clearInterval(this.timer);this.timer=null;if(this.ctx){const c=this.ctx;this.ctx=null;c.close().catch(()=>{})}this.player=null;this.presets={};}
+  stop(){if(this.timer)clearInterval(this.timer);this.timer=null;if(this.ctx){const c=this.ctx;this.ctx=null;c.close().catch(()=>{})}this.player=null;this.presets={};this.musicBus=null;this.master=null;}
   async exportMix(blob,options={}) {
     if(!window.MediaRecorder)throw new Error("Audio export recording is not supported in this browser.");
     const Decoder=window.AudioContext||window.webkitAudioContext;
