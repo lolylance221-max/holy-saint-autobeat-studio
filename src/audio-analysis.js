@@ -205,6 +205,20 @@ export async function analyseAudio(blob) {
       return names[(n%12+12)%12]+(Math.floor(n/12)-1);
     });
     const tempoResult = estimateTempo(samples, buffer.sampleRate);
+    // Chord suggestions are inferred from the detected monophonic vocal pitch classes.
+    // They are hints only: a melody alone cannot establish the full harmony.
+    const chordSuggestions=[];
+    const chordNames=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+    const chordTemplates=[];
+    for(let root=0;root<12;root++){chordTemplates.push({name:chordNames[root],tones:[root,(root+4)%12,(root+7)%12]});chordTemplates.push({name:chordNames[root]+"m",tones:[root,(root+3)%12,(root+7)%12]});}
+    const secondsPerWindow=tempoResult.bpm?Math.max(1.2,240/tempoResult.bpm):2;
+    for(let start=0;start<buffer.duration;start+=secondsPerWindow){
+      const counts=new Array(12).fill(0);
+      melodyEvents.forEach(event=>{if(event.time>=start&&event.time<start+secondsPerWindow)counts[((event.midi%12)+12)%12]++;});
+      const total=counts.reduce((a,b)=>a+b,0);if(total<2)continue;
+      const ranked=chordTemplates.map(chord=>({name:chord.name,score:chord.tones.reduce((sum,pc)=>sum+counts[pc],0)})).sort((a,b)=>b.score-a.score);
+      const best=ranked[0];if(best&&best.score/total>=.55)chordSuggestions.push(best.name);
+    }
     const vocalOnsets = detectVocalOnsets(samples, buffer.sampleRate);
     return {
       duration: buffer.duration,
@@ -217,6 +231,7 @@ export async function analyseAudio(blob) {
       melodyNotes: melody,
       melodyEvents: melodyEvents.slice(0,160),
       vocalOnsets,
+      chordSuggestions,
       note: "Vocal note tracking and key estimation are approximate. The suggested key is inferred from the notes detected in a single vocal line; it cannot confirm the song's full chords. Tempo is estimated from vocal attacks."
     };
   } finally {
