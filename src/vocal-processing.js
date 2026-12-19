@@ -72,11 +72,14 @@ function tuneBuffer(input,keyRoot=0,keyMode="major") {
   const mono=new Float32Array(length);
   const source=Array.from({length:channels},(_,c)=>input.getChannelData(c));
   for(let c=0;c<channels;c++)for(let i=0;i<length;i++)mono[i]+=source[c][i]/channels;
+  const decimation=4,analysisRate=rate/decimation;
+  const analysis=new Float32Array(Math.ceil(length/decimation));
+  for(let i=0;i<analysis.length;i++){let sum=0,count=0;for(let j=0;j<decimation&&i*decimation+j<length;j++){sum+=mono[i*decimation+j];count++;}analysis[i]=sum/count;}
   const hop=Math.max(1,Math.round(rate*0.01));
   const sums=Array.from({length:channels},()=>new Float32Array(length));
   const weights=new Float32Array(length);
   for(let center=Math.round(rate*0.025);center<length-Math.round(rate*0.025);center+=hop){
-    const f0=estimateF0(mono,center,rate);
+    const f0=estimateF0(analysis,Math.round(center/decimation),analysisRate);
     if(!f0)continue;
     const target=nearestScaleFrequency(f0,keyRoot,keyMode);
     const limited=Math.max(f0/Math.pow(2,1/12),Math.min(f0*Math.pow(2,1/12),target));
