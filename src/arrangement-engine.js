@@ -456,8 +456,25 @@ export class GrooveEngine {
     // Route the lead vocal through a light phone-friendly polish chain.
     const vocalHighpass=ctx.createBiquadFilter();vocalHighpass.type="highpass";vocalHighpass.frequency.value=65;
     const vocalPresence=ctx.createBiquadFilter();vocalPresence.type="peaking";vocalPresence.frequency.value=3200;vocalPresence.Q.value=.9;vocalPresence.gain.value=.55;
-    const vocalComp=ctx.createDynamicsCompressor();vocalComp.threshold.value=-20;vocalComp.knee.value=12;vocalComp.ratio.value=1.7;vocalComp.attack.value=.012;vocalComp.release.value=.18;
-    const vocalGain=ctx.createGain();vocalGain.gain.value=.92;
+    // Estimate active vocal level and bring quieter recordings forward before the master bus.
+    let activeEnergy=0,activeSamples=0;
+    const levelFrame=Math.max(1,Math.round(vocalBuffer.sampleRate*.05));
+    for(let offset=0;offset<vocalBuffer.length;offset+=levelFrame){
+      const finish=Math.min(vocalBuffer.length,offset+levelFrame);let energy=0,count=0;
+      for(let channel=0;channel<vocalBuffer.numberOfChannels;channel++){
+        const data=vocalBuffer.getChannelData(channel);
+        for(let i=offset;i<finish;i++){energy+=data[i]*data[i];count++;}
+      }
+      const rms=Math.sqrt(energy/Math.max(1,count));
+      if(rms>.008){activeEnergy+=energy;activeSamples+=count;}
+    }
+    const activeRms=Math.sqrt(activeEnergy/Math.max(1,activeSamples));
+    const autoVocalGain=activeRms>.001?Math.max(.75,Math.min(2.0,.13/activeRms)):1;
+    const vocalLevel=Number.isFinite(Number(options.vocalLevel))?Math.max(0,Math.min(1.5,Number(options.vocalLevel))):1;
+    const beatLevel=Number.isFinite(Number(options.beatLevel))?Math.max(0,Math.min(1.5,Number(options.beatLevel))):1;
+    if(this.musicBus)this.musicBus.gain.value=.72*beatLevel;
+    const vocalComp=ctx.createDynamicsCompressor();vocalComp.threshold.value=-24;vocalComp.knee.value=14;vocalComp.ratio.value=3.0;vocalComp.attack.value=.009;vocalComp.release.value=.19;
+    const vocalGain=ctx.createGain();vocalGain.gain.value=Math.min(2.4,autoVocalGain*vocalLevel);
     vocalHighpass.connect(vocalPresence);vocalPresence.connect(vocalComp);vocalComp.connect(vocalGain);vocalGain.connect(this.master);
     for(const clip of clips){
       const source=ctx.createBufferSource();source.buffer=vocalBuffer;source.connect(vocalHighpass);
@@ -490,10 +507,10 @@ export class GrooveEngine {
           const finish=Math.min(vocalBuffer.length,offset+frameSize);let energy=0,count=0;
           for(const data of mono)for(let i=offset;i<finish;i++){energy+=data[i]*data[i];count++;}
           const rms=Math.sqrt(energy/Math.max(1,count));
-          const value=rms>.035?.43:.72;
-          bus.setTargetAtTime(value,startAt+clip.offset+(offset/rate-clip.start),.055);
+          const value=rms>.035?.48*beatLevel:.72*beatLevel;
+          bus.setTargetAtTime(value,startAt+clip.offset+(offset/rate-clip.start),.085);
         }
-        bus.setTargetAtTime(.72,startAt+clip.offset+(clip.end-clip.start),.12);
+        bus.setTargetAtTime(.72*beatLevel,startAt+clip.offset+(clip.end-clip.start),.18);
       }
     }
     const supported=["audio/webm;codecs=opus","audio/webm","audio/mp4"].find(type=>MediaRecorder.isTypeSupported?.(type));
