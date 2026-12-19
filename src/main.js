@@ -174,7 +174,7 @@ async function loadProject(){
   try{
     const project=await projectDBAction("get");
     if(!project){$("project-status").textContent="No saved project was found on this device.";return;}
-    recordingBlob=project.audio;waveformPeaks=null;vocalClips=Array.isArray(project.vocalClips)&&project.vocalClips.length?project.vocalClips.map(c=>({id:String(c.id||("clip-"+(nextClipNumber++))),start:Number(c.start)||0,end:Number(c.end)||0,offset:Number(c.offset)||0})).filter(c=>c.end>c.start):[];selectedClipId=project.selectedClipId||vocalClips[0]?.id||null;nextClipNumber=Math.max(nextClipNumber,...vocalClips.map(c=>Number((c.id.match(/(\\d+)$/)||[])[1])||0))+1;if(!vocalClips.length){clipStart=Number(project.clipStart)||0;clipEnd=Number(project.clipEnd)||0;clipOffset=Number(project.clipOffset)||0;}else syncSelectedClip();
+    recordingBlob=project.audio;waveformPeaks=null;vocalClips=Array.isArray(project.vocalClips)&&project.vocalClips.length?project.vocalClips.map(c=>({id:String(c.id||("clip-"+(nextClipNumber++))),start:Number(c.start)||0,end:Number(c.end)||0,offset:Number(c.offset)||0})).filter(c=>c.end>c.start):[];selectedClipId=project.selectedClipId||vocalClips[0]?.id||null;nextClipNumber=Math.max(nextClipNumber,...vocalClips.map(c=>Number((c.id.match(/(\d+)$/)||[])[1])||0))+1;if(!vocalClips.length){clipStart=Number(project.clipStart)||0;clipEnd=Number(project.clipEnd)||0;clipOffset=Number(project.clipOffset)||0;}else syncSelectedClip();
     if(playbackUrl)URL.revokeObjectURL(playbackUrl);
     playbackUrl=URL.createObjectURL(recordingBlob);playback.src=playbackUrl;playback.hidden=false;
     $("project-name").value=project.name||"My Holy Saint Project";
