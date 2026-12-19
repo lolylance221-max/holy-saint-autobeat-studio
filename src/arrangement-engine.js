@@ -437,7 +437,7 @@ export class GrooveEngine {
     const elapsed=t-this.songStartTime;
     const chord=this.chordForBar(bar);
     for(const note of this.midiNotes||[]){
-      if(note.step!==s)continue;
+      if(note.step!==s||(Number.isFinite(note.bar)&&note.bar!==bar%4))continue;
       const instrument=PRESETS[note.instrument]?note.instrument:"piano";
       const duration=Math.max(.08,Math.min(4,(Number(note.durationBeats)||.5)*60/this.bpm));
       this.sample(instrument,Math.max(36,Math.min(96,Math.round(note.midi))),t,duration,Math.max(.02,Math.min(1,Number(note.velocity)||.75)));
