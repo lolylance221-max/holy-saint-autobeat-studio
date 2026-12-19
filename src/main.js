@@ -626,7 +626,10 @@ stemsButton.addEventListener("click",async()=>{
 const audioFile=$("audio-file");
 function loadAudioFile(file){
   if(!file)return;
-  if(file.size>150*1024*1024){$("recording-status").textContent="File too large";$("record-hint").textContent="Please choose an audio file smaller than 150 MB." ;return;}
+  const audioExtensions=/\.(wav|mp3|m4a|aac|ogg|oga|opus|webm|flac)$/i;
+  if(!file.size){$("recording-status").textContent="Empty audio file";$("record-hint").textContent="This file is empty. Choose another vocal recording.";return;}
+  if(file.size>150*1024*1024){$("recording-status").textContent="File too large";$("record-hint").textContent="Please choose an audio file smaller than 150 MB.";return;}
+  if(!(file.type||"").toLowerCase().startsWith("audio/")&&!audioExtensions.test(file.name||"")){$("recording-status").textContent="Unsupported file";$("record-hint").textContent="Choose an audio file such as WAV, MP3, M4A, AAC, OGG, OPUS, WEBM or FLAC.";return;}
   analysisPromise=null;
   hasAnalysis=false;lastDurationSeconds=0;clipStart=0;clipEnd=0;clipOffset=0;vocalClips=[];selectedClipId=null;audioTracks=[];renderAudioTrackList();syncTimeline();lastKeyRoot=0;lastKeyMode="major";lastMelodyMidi=[];lastMelodyEvents=[];lastVocalOnsets=[];grooveTempo.disabled=false;
   recordingBlob=file;
@@ -641,7 +644,7 @@ function loadAudioFile(file){
   $("recording-status").textContent="Analysing imported vocal…";
   runAnalysis().then(complete=>{if(complete&&hasAnalysis){$("mix-status").textContent="Vocal ready — tap Create my finished song";$("mix-note").textContent="Vocal analysis is complete. Tap Create my finished song to start production."; }});
 }
-audioFile.addEventListener("change",()=>loadAudioFile(audioFile.files?.[0]));
+audioFile.addEventListener("change",()=>{const file=audioFile.files?.[0];loadAudioFile(file);audioFile.value="";});
 
 async function importVocalFromChatGPT(){
   const params=new URLSearchParams(location.search);
