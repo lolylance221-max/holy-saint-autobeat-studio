@@ -58,7 +58,7 @@ function loadScript(url){
   });
 }
 export class GrooveEngine {
-  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.keyRoot=0;this.keyMode="major";this.melodyNotes=[];this.melodyEvents=[];this.harmonyEnabled=false;this.harmonyCursor=0;this.vocalOnsets=[];this.songLengthBars=0;this.songStartTime=0;this.onsetCursor=0;this.master=null;this.musicBus=null;this.trackBuses=null;this.player=null;this.presets={};this.soloStem="all";this.trackLevels={};this.trackBaseGains={};this.trackControls={};this.trackPanners={};}
+  constructor(){this.generationSeed=Math.floor(Math.random()*1000000000);this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.keyRoot=0;this.keyMode="major";this.melodyNotes=[];this.melodyEvents=[];this.harmonyEnabled=false;this.harmonyCursor=0;this.vocalOnsets=[];this.songLengthBars=0;this.songStartTime=0;this.onsetCursor=0;this.master=null;this.musicBus=null;this.trackBuses=null;this.player=null;this.presets={};this.soloStem="all";this.trackLevels={};this.trackBaseGains={};this.trackControls={};this.trackPanners={};}
   setupTrackBuses(ctx){
     const make=(name,{gain=1,pan=0,filter=0,threshold=-20,ratio=2}={})=>{
       const input=ctx.createGain();this.trackBaseGains[name]=gain;const level=Number.isFinite(Number(this.trackLevels?.[name]))?Math.max(0,Math.min(1.5,Number(this.trackLevels[name]))):1;input.gain.value=gain*level;
@@ -157,7 +157,7 @@ export class GrooveEngine {
     if(!Audio)throw new Error("Web Audio is not supported in this browser.");
     this.ctx=new Audio();await this.ctx.resume();this.trackLevels={...trackLevels};this.trackControls={...trackControls};
     this.master=this.ctx.createGain();this.master.gain.value=.95;this.master.connect(this.ctx.destination);this.musicBus=this.ctx.createGain();this.musicBus.gain.value=.72;this.musicBus.connect(this.master);this.soloStem="all";this.setupTrackBuses(this.ctx);
-    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.melodySourceOffset=0;this.midiNotes=Array.isArray(midiNotes)?midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];this.drumPattern=drumPattern&&typeof drumPattern==="object"?drumPattern:null;this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil(durationSeconds*this.bpm/240)):0;this.step=0;
+    this.generationSeed=Math.floor(Math.random()*1000000000);this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.melodySourceOffset=0;this.midiNotes=Array.isArray(midiNotes)?midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];this.drumPattern=drumPattern&&typeof drumPattern==="object"?drumPattern:null;this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil(durationSeconds*this.bpm/240)):0;this.step=0;
     try{await this.loadInstruments(style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);if(this.harmonyEnabled)await this.loadPreset("choir");}
     catch(error){this.player=null;this.presets={};this.stop();throw error;}
     // Start the arrangement clock only after every required sample has loaded.
@@ -248,7 +248,7 @@ export class GrooveEngine {
     const eqLow=ctx.createBiquadFilter();eqLow.type="lowshelf";eqLow.frequency.value=120;eqLow.gain.value=Math.max(-6,Math.min(6,Number(effects.bass)||0));const eqMid=ctx.createBiquadFilter();eqMid.type="peaking";eqMid.frequency.value=1100;eqMid.Q.value=.8;eqMid.gain.value=Math.max(-6,Math.min(6,Number(effects.mid)||0));const eqHigh=ctx.createBiquadFilter();eqHigh.type="highshelf";eqHigh.frequency.value=5200;eqHigh.gain.value=Math.max(-6,Math.min(6,(Number(effects.tone)||0)+(Number(effects.treble)||0)));this.musicBus.connect(eqLow);eqLow.connect(eqMid);eqMid.connect(eqHigh);eqHigh.connect(this.master);eqHigh.connect(convolver);eqHigh.connect(delay);
     this.setupTrackBuses(ctx);
     this.bpm=Math.max(40,Math.min(220,Number(options.bpm)||112));
-    this.style=options.style||"afrobeats";
+    this.style=options.style||"afrobeats";this.generationSeed=Math.floor(Math.random()*1000000000);
     this.keyRoot=((Number(options.keyRoot)||0)%12+12)%12;
     this.keyMode=options.keyMode==="minor"?"minor":"major";
     this.melodyNotes=Array.isArray(options.melodyNotes)?options.melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];
@@ -530,7 +530,7 @@ export class GrooveEngine {
       {degree:3,intervals:[0,4,7,11]},
       {degree:10,intervals:[0,4,7,10]}
     ];
-    const item=(this.keyMode==="minor"?minor:major)[((bar%4)+4)%4];
+    const progressionOffset=this.generationSeed%4;\n    const item=(this.keyMode==="minor"?minor:major)[((bar+progressionOffset)%4+4)%4];
     const root=48+this.keyRoot+item.degree;
     return item.intervals.map(interval=>root+interval);
   }
@@ -604,7 +604,7 @@ export class GrooveEngine {
       highlife:[[0,8],[0,6,12],[0,8,14],[0,7,12]],
       gospel:[[0,6,8,14],[0,4,8,12],[0,7,8,14],[0,6,10,12,14]]
     };
-    const kicks=(patterns[this.style]||patterns.afrobeats)[bar%4];
+    // Rotate the groove phrase for each new generation, then shift it every four bars.\n    // This prevents every uploaded vocal from receiving the same four-bar drum loop.\n    const phraseShift=this.generationSeed%4;\n    const kicks=(patterns[this.style]||patterns.afrobeats)[(bar+phraseShift+Math.floor(bar/4))%4];
     const rack=this.drumPattern;
     const has=(name,defaults)=>Array.isArray(rack?.[name])?rack[name].includes(s):defaults;
     if(!intro&&!outro&&(rack?has("kick",false):kicks.includes(s)))this.kick(t,(fill&&s>=12?1.1:1)*energy);
@@ -616,7 +616,7 @@ export class GrooveEngine {
       if(rack?has("shaker",false):defaultShaker)this.shaker(t,.04,.04*energy);
     }
     const bassMidi=this.bassNoteForBar(bar);
-    if(!intro&&!outro&&(this.style==="amapiano"?[0,3,7,10,14]:[0,6,10,14]).includes(s)){
+    const bassGrooveShift=this.generationSeed%2;\n    const bassSteps=this.style==="amapiano"?[[0,3,7,10,14],[0,2,7,11,14]][bassGrooveShift]:[[0,6,10,14],[0,5,10,13]][bassGrooveShift];\n    if(!intro&&!outro&&bassSteps.includes(s)){
       const note=bassMidi+((s===10||s===14)?12:0);
       this.sample(this.style==="amapiano"?"synthBass":"bass",note,t,.42,(this.style==="amapiano"?.46:.40)*energy);
     }
