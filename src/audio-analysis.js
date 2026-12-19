@@ -156,14 +156,13 @@ export async function analyseAudio(blob) {
   try {
     const buffer = await context.decodeAudioData(await blob.arrayBuffer());
     const samples = buffer.getChannelData(0);
-    // Pitch tracking uses a lightweight 8 kHz working copy. This keeps
-    // long vocal takes responsive on Android without changing tempo/onset analysis.
+    // All analysis uses one lightweight 8 kHz mono working copy to avoid repeated full-resolution scans on phones.
     const pitchStride = Math.max(1, Math.round(buffer.sampleRate / 8000));
     const pitchSamples = new Float32Array(Math.ceil(samples.length / pitchStride));
     for (let i = 0, j = 0; i < samples.length; i += pitchStride, j++) pitchSamples[j] = samples[i];
     const pitchRate = buffer.sampleRate / pitchStride;
-    const frameSize = 1024;
-    const hopSize = Math.floor(pitchRate * 0.18);
+    const frameSize = 768;
+    const hopSize = Math.floor(pitchRate * 0.24);
     const pitches = [];
     const melodyMidi = [];
     const melodyEvents = [];
@@ -210,7 +209,7 @@ export async function analyseAudio(blob) {
       const names=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
       return names[(n%12+12)%12]+(Math.floor(n/12)-1);
     });
-    const tempoResult = estimateTempo(samples, buffer.sampleRate);
+    const tempoResult = estimateTempo(pitchSamples, pitchRate);
     // Chord suggestions are inferred from the detected monophonic vocal pitch classes.
     // They are hints only: a melody alone cannot establish the full harmony.
     const chordSuggestions=[];
@@ -225,7 +224,7 @@ export async function analyseAudio(blob) {
       const ranked=chordTemplates.map(chord=>({name:chord.name,score:chord.tones.reduce((sum,pc)=>sum+counts[pc],0)})).sort((a,b)=>b.score-a.score);
       const best=ranked[0];if(best&&best.score/total>=.55)chordSuggestions.push(best.name);
     }
-    const vocalOnsets = detectVocalOnsets(samples, buffer.sampleRate);
+    const vocalOnsets = detectVocalOnsets(pitchSamples, pitchRate);
     return {
       duration: buffer.duration,
       tempo: tempoResult.bpm,
