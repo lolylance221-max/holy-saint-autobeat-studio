@@ -726,7 +726,7 @@ export class GrooveEngine {
     // Rotate the groove phrase for each new generation, then shift it every four bars.
     // This prevents every uploaded vocal from receiving the same four-bar drum loop.
     const phraseShift=this.generationSeed%4;
-    const kicks=(patterns[this.style]||patterns.afrobeats)[(bar+phraseShift+Math.floor(bar/4))%4];
+    const generatedKicks=(patterns[this.style]||patterns.afrobeats)[(bar+phraseShift+Math.floor(bar/4))%4];
     const variation=this.generationSeed%4;
     const snarePatterns={
       afrobeats:[[4,12],[4,11,12],[3,7,12],[4,12,15]],
@@ -738,9 +738,14 @@ export class GrooveEngine {
       [0,2,4,6,8,10,12,14],[1,3,5,7,9,11,13,15],
       [0,3,4,7,8,11,12,15],[0,2,5,6,8,10,13,14]
     ];
-    const snareSteps=(snarePatterns[this.style]||snarePatterns.afrobeats)[(bar+variation)%4];
-    const hatSteps=hatPatterns[(variation+Math.floor(bar/2))%4];
-    const shakerSteps=this.style==="highlife"?[3,7,11,15]:variation===0?[3,11,15]:variation===1?[2,6,10,14]:variation===2?[1,5,9,13]:[3,7,11,15];
+    const generatedSnares=(snarePatterns[this.style]||snarePatterns.afrobeats)[(bar+variation)%4];
+    const generatedHats=hatPatterns[(variation+Math.floor(bar/2))%4];
+    const generatedShakers=this.style==="highlife"?[3,7,11,15]:variation===0?[3,11,15]:variation===1?[2,6,10,14]:variation===2?[1,5,9,13]:[3,7,11,15];
+    const custom=this.drumPattern||{};
+    const kicks=Array.isArray(custom.kick)?custom.kick:generatedKicks;
+    const snareSteps=Array.isArray(custom.snare)?custom.snare:generatedSnares;
+    const hatSteps=Array.isArray(custom.hat)?custom.hat:generatedHats;
+    const shakerSteps=Array.isArray(custom.shaker)?custom.shaker:generatedShakers;
     if(!intro&&!outro&&kicks.includes(s))this.kick(t,(fill&&s>=12?1.1:1)*energy);
     if(!intro&&!outro&&snareSteps.includes(s))this.snare(t,.92*energy);
     if(!intro&&!outro){
