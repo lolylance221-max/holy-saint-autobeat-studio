@@ -4,9 +4,12 @@ const PLAYER_URL="https://surikov.github.io/webaudiofont/npm/dist/WebAudioFontPl
 const SOUND_BASE="https://surikov.github.io/webaudiofontdata/sound/";
 const PRESETS={
   piano:{url:"0000_GeneralUserGS_sf2_file.js",name:"_tone_0000_GeneralUserGS_sf2_file"},
+  electricPiano:{url:"0004_GeneralUserGS_sf2_file.js",name:"_tone_0004_GeneralUserGS_sf2_file"},
   organ:{url:"0160_GeneralUserGS_sf2_file.js",name:"_tone_0160_GeneralUserGS_sf2_file"},
   guitar:{url:"0240_GeneralUserGS_sf2_file.js",name:"_tone_0240_GeneralUserGS_sf2_file"},
-  bass:{url:"0320_GeneralUserGS_sf2_file.js",name:"_tone_0320_GeneralUserGS_sf2_file"},
+  cleanGuitar:{url:"0027_GeneralUserGS_sf2_file.js",name:"_tone_0027_GeneralUserGS_sf2_file"},
+  bass:{url:"0033_GeneralUserGS_sf2_file.js",name:"_tone_0033_GeneralUserGS_sf2_file"},
+  synthBass:{url:"0380_GeneralUserGS_sf2_file.js",name:"_tone_0380_GeneralUserGS_sf2_file"},
   strings:{url:"0480_GeneralUserGS_sf2_file.js",name:"_tone_0480_GeneralUserGS_sf2_file"},
   choir:{url:"0520_GeneralUserGS_sf2_file.js",name:"_tone_0520_GeneralUserGS_sf2_file"}
 };
@@ -27,7 +30,7 @@ function loadScript(url){
   });
 }
 export class GrooveEngine {
-  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.keyRoot=0;this.keyMode="major";this.melodyNotes=[];this.melodyEvents=[];this.harmonyEnabled=false;this.harmonyCursor=0;this.vocalOnsets=[];this.songStartTime=0;this.onsetCursor=0;this.master=null;this.musicBus=null;this.player=null;this.presets={};}
+  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.keyRoot=0;this.keyMode="major";this.melodyNotes=[];this.melodyEvents=[];this.harmonyEnabled=false;this.harmonyCursor=0;this.vocalOnsets=[];this.songLengthBars=0;this.songStartTime=0;this.onsetCursor=0;this.master=null;this.musicBus=null;this.player=null;this.presets={};}
   async loadPreset(key){
     if(this.presets[key])return this.presets[key];
     const p=PRESETS[key];if(!p)return null;
@@ -44,16 +47,16 @@ export class GrooveEngine {
     await loadScript(PLAYER_URL);
     if(!window.WebAudioFontPlayer)throw new Error("The sample instrument player did not start.");
     this.player=new window.WebAudioFontPlayer();
-    const keys=style==="highlife"?["piano","guitar","bass"]:style==="gospel"?["piano","organ","strings","bass"]:style==="amapiano"?["piano","bass"]:["piano","guitar","bass"];
+    const keys=style==="highlife"?["piano","electricPiano","guitar","cleanGuitar","bass"]:style==="gospel"?["piano","electricPiano","organ","strings","bass"]:style==="amapiano"?["piano","electricPiano","bass","synthBass"]:["piano","electricPiano","guitar","cleanGuitar","bass"];
     await Promise.all(keys.map(k=>this.loadPreset(k)));
   }
-  async start({bpm=112,style="afrobeats",keyRoot=0,keyMode="major",melodyNotes=[],melodyEvents=[],harmonyEnabled=false,vocalOnsets=[]}={}){
+  async start({bpm=112,style="afrobeats",keyRoot=0,keyMode="major",melodyNotes=[],melodyEvents=[],harmonyEnabled=false,vocalOnsets=[],durationSeconds=0}={}){
     this.stop();
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)throw new Error("Web Audio is not supported in this browser.");
     this.ctx=new Audio();await this.ctx.resume();
     this.master=this.ctx.createGain();this.master.gain.value=.95;this.master.connect(this.ctx.destination);this.musicBus=this.ctx.createGain();this.musicBus.gain.value=.72;this.musicBus.connect(this.master);
-    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.step=0;
+    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil(durationSeconds*this.bpm/240)):0;this.step=0;
     try{await this.loadInstruments(style);if(this.harmonyEnabled)await this.loadPreset("choir");}
     catch(error){this.player=null;this.presets={};this.stop();throw error;}
     // Start the arrangement clock only after every required sample has loaded.
@@ -69,7 +72,7 @@ export class GrooveEngine {
     let vocalBuffer;
     try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
     finally{await decoder.close();}
-    await this.start(options);
+    await this.start({...options,durationSeconds:options.durationSeconds||vocalBuffer.duration});
     const ctx=this.ctx;
     const capture=ctx.createMediaStreamDestination();
     this.master.connect(capture);
@@ -117,7 +120,7 @@ export class GrooveEngine {
     while(this.nextTime<this.ctx.currentTime+.12){
       const bar=Math.floor(this.step/16),s=this.step%16;
       this.playStep(s,this.nextTime,bar);
-      this.step=(this.step+1)%64;this.nextTime+=sixteenth;
+      this.step++;this.nextTime+=sixteenth;
     }
   }
   tone(freq,time,duration,type="sine",gain=.12,filter=900){
@@ -162,6 +165,18 @@ export class GrooveEngine {
     }
     return best;
   }
+  sectionForBar(bar){
+    if(!this.songLengthBars)return "loop";
+    const p=bar/this.songLengthBars;
+    if(p<.08)return "intro";
+    if(p<.34)return "verse";
+    if(p<.44)return "pre";
+    if(p<.68)return "chorus";
+    if(p<.82)return "verse";
+    if(p<.96)return "final";
+    return "outro";
+  }
+  sectionEnergy(section){return ({intro:.42,verse:.68,pre:.84,chorus:1,final:1.08,outro:.34,loop:.82})[section]||.7;}
   chordForBar(bar){
     const degrees=this.keyMode==="minor"?[0,7,8,3]:[0,7,9,5];
     const root=this.keyRoot+degrees[bar%4];
@@ -193,8 +208,12 @@ export class GrooveEngine {
       this.noise(t,.045,.055,2600);
       this.onsetCursor++;
     }
-    const fill=bar===3;
-    if(s===0){const chord=this.chordForBar(bar);chord.forEach(n=>this.sample("piano",n,t,1.25,this.style==="gospel"?.25:.13));}
+    const section=this.sectionForBar(bar),energy=this.sectionEnergy(section);
+    const chorus=section==="chorus"||section==="final";
+    const intro=section==="intro",outro=section==="outro";
+    const fill=(bar%4===3)&&!intro&&!outro;
+    if(s===0&&!outro){const chord=this.chordForBar(bar);chord.forEach(n=>this.sample("piano",n,t,1.25,(this.style==="gospel"?.20:.105)*energy));if(!intro)this.sample("electricPiano",chord[1]+12,t+.018,.72,.075*energy);}
+    if(s===8&&!intro&&!outro&&this.style!=="highlife"){const chord=this.chordForBar(bar);[chord[0],chord[1],chord[2]].forEach(n=>this.sample("electricPiano",n+12,t,.58,(chorus?.105:.065)*energy));}
     // Sparse melodic responses follow the detected vocal note contour.
     // This is a guide layer, not full polyphonic transcription.
     if(this.melodyNotes.length && [2,6,10,14].includes(s)){
@@ -212,40 +231,40 @@ export class GrooveEngine {
       gospel:[[0,6,8,14],[0,4,8,12],[0,7,8,14],[0,6,10,12,14]]
     };
     const kicks=(patterns[this.style]||patterns.afrobeats)[bar%4];
-    if(kicks.includes(s))this.kick(t,fill&&s>=12?1.12:1);
-    if([4,12].includes(s))this.noise(t,.105,this.style==="gospel"?.19:.15,1450);
-    if(this.style==="amapiano"||this.style==="afrobeats"){
-      if(s%2===0)this.noise(t,.028,bar%2===0?.052:.038,6500);
+    if(!intro&&!outro&&kicks.includes(s))this.kick(t,(fill&&s>=12?1.12:1)*energy);
+    if(!intro&&!outro&&[4,12].includes(s))this.noise(t,.105,(this.style==="gospel"?.17:.13)*energy,1450);
+    if(!intro&&!outro&&(this.style==="amapiano"||this.style==="afrobeats")){
+      if(s%2===0)this.noise(t,.028,(bar%2===0?.052:.038)*energy,6500);
       if((bar===1||bar===3)&&[3,11,15].includes(s))this.noise(t,.045,.045,5200);
-    }else{
-      if(s%4===2)this.noise(t,.04,.035,4800);
+    }else if(!intro&&!outro){
+      if(s%4===2)this.noise(t,.04,.035*energy,4800);
       if(this.style==="highlife"&&[3,7,11,15].includes(s))this.noise(t,.025,.025,7200);
     }
     const bassMidi=this.style==="highlife"?33:31;
-    if((this.style==="amapiano"?[0,3,7,10,14]:[0,6,10,14]).includes(s)){
+    if(!intro&&!outro&&(this.style==="amapiano"?[0,3,7,10,14]:[0,6,10,14]).includes(s)){
       const note=bassMidi+((s===10||s===14)?12:0);
-      this.sample("bass",note,t,.42,.58);
+      this.sample(this.style==="amapiano"?"synthBass":"bass",note,t,.42,(this.style==="amapiano"?.48:.42)*energy);
     }
     if(this.style==="amapiano"&&[3,7,11,15].includes(s)){
-      const notes=[43,41,46,43];this.sample("bass",notes[bar%4]+(s===11?5:0),t,.3,.8);
+      const notes=[43,41,46,43];this.sample("synthBass",notes[bar%4]+(s===11?5:0),t,.3,.68*energy);
     }
     if(this.style==="highlife"&&[2,6,10,14].includes(s)){
       const roots=[64,65,67,69];const n=roots[Math.floor(bar+s/4)%4];
-      this.sample("guitar",n,t,.34,.48);this.sample("guitar",n+7,t+.025,.28,.3);
+      this.sample("cleanGuitar",n,t,.34,.40*energy);this.sample("guitar",n+7,t+.025,.28,.23*energy);
     }
     if(this.style==="gospel"&&[0,8].includes(s)){
       const chord=bar===2?[57,61,64,69]:[55,59,62,67];
-      chord.forEach(n=>this.sample("piano",n,t,1.05,.24));
-      if(s===8)this.sample("organ",chord[0]-12,t,.9,.22);
-      if(s===0)this.sample("strings",chord[0]-12,t,1.6,.12);
+      chord.forEach(n=>this.sample("piano",n,t,1.05,.20*energy));
+      if(s===8)this.sample("organ",chord[0]-12,t,.9,.19*energy);
+      if(s===0)this.sample("strings",chord[0]-12,t,1.6,.11*energy);
     }
     if(this.style==="afrobeats"&&[0,4,8,12].includes(s)){
-      const melody=[62,64,67,65];this.sample("guitar",melody[(bar+s/4)%4],t,.35,.22);
+      const melody=[62,64,67,65];this.sample("cleanGuitar",melody[(bar+s/4)%4],t,.35,(chorus?.24:.15)*energy);
     }
     if(this.style==="amapiano"&&[0,8].includes(s)){
-      const chord=[60,64,67];chord.forEach(n=>this.sample("piano",n+(bar===2?2:0),t,.8,.18));
+      const chord=[60,64,67];chord.forEach(n=>this.sample("electricPiano",n+(bar===2?2:0),t,.8,(chorus?.19:.13)*energy));
     }
-    if(fill&&[12,13,14,15].includes(s)){
+    if(!intro&&!outro&&fill&&[12,13,14,15].includes(s)){
       this.noise(t,.035,s===15?.11:.065,1900);if(s===15)this.kick(t,.75);
     }
   }
