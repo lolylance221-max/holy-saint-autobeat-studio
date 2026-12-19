@@ -51,7 +51,8 @@ function drawTimeline(){
   clipEnd=clipEnd||lastDurationSeconds;syncTimeline();
 }));
 $("clip-reset")?.addEventListener("click",()=>{clipStart=0;clipEnd=lastDurationSeconds;clipOffset=0;syncTimeline();});
-\nconst PROJECT_DB="holy-saint-daw-projects",PROJECT_STORE="sessions";
+
+const PROJECT_DB="holy-saint-daw-projects",PROJECT_STORE="sessions";
 function openProjectDB(){
   return new Promise((resolve,reject)=>{
     if(!("indexedDB" in window)){reject(new Error("This browser does not support local project storage."));return;}
