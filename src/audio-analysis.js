@@ -201,7 +201,8 @@ export async function analyseAudio(blob) {
       const names=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
       return names[(n%12+12)%12]+(Math.floor(n/12)-1);
     });
-    const tempoResult = estimateTempo(samples, buffer.sampleRate);\n    const vocalOnsets = detectVocalOnsets(samples, buffer.sampleRate);
+    const tempoResult = estimateTempo(samples, buffer.sampleRate);
+    const vocalOnsets = detectVocalOnsets(samples, buffer.sampleRate);
     return {
       tempo: tempoResult.bpm,
       tempoConfidence: tempoResult.confidence,
@@ -209,7 +210,8 @@ export async function analyseAudio(blob) {
       keyName: key===null?null:keyNames[key],
       keyMode: mode,
       keyConfidence,
-      melodyNotes: melody,\n      vocalOnsets,
+      melodyNotes: melody,
+      vocalOnsets,
       note: "Vocal note tracking and key estimation are approximate. The suggested key is inferred from the notes detected in a single vocal line; it cannot confirm the song's full chords. Tempo is estimated from vocal attacks."
     };
   } finally {
