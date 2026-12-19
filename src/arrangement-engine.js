@@ -702,7 +702,7 @@ export class GrooveEngine {
     if(bodyProgress<.96)return "final";
     return "outro";
   }
-  sectionEnergy(section){return ({intro:.42,verse:.68,pre:.84,chorus:1,final:1.08,outro:.34,loop:.82})[section]||.7;}
+  sectionEnergy(section){return ({intro:.72,verse:.68,pre:.84,chorus:1,final:1.08,outro:.34,loop:.82})[section]||.7;}
   chordForBar(bar){
     // Four-bar pop/gospel/Afrobeats progressions with seventh colours.
     const major=[
