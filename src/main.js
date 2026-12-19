@@ -12,7 +12,7 @@ updateConnectionStatus();
 window.addEventListener("online",updateConnectionStatus);
 window.addEventListener("offline",updateConnectionStatus);
 let recorder,stream,chunks=[],audioContext,analyser,meterFrame,timerFrame,startedAt,recordingBlob,playbackUrl,lastTempo=112,lastDurationSeconds=0,hasAnalysis=false,lastKeyRoot=0,lastKeyMode="major",lastMelodyMidi=[],lastMelodyEvents=[],lastVocalOnsets=[];
-let clipStart=0,clipEnd=0,clipOffset=0,waveformPeaks=null;
+let clipStart=0,clipEnd=0,clipOffset=0,waveformPeaks=null,timelinePlayhead=null;
 const grooveEngine=new GrooveEngine();
 const recordButton=$("record-button"),stopButton=$("stop-button"),analyseButton=$("analyse-button"),playback=$("playback");
 function noteLabelToMidi(label){const match=/^([A-G])([#♯]?)(-?\d+)$/.exec(label);if(!match)return null;const semitones={C:0,D:2,E:4,F:5,G:7,A:9,B:11};return (Number(match[3])+1)*12+semitones[match[1]]+(match[2]?1:0);}
@@ -26,12 +26,18 @@ async function runAnalysis(){if(!recordingBlob)return;analyseButton.disabled=tru
 
 
 const trimIn=$("clip-trim-in"),trimOut=$("clip-trim-out"),clipMove=$("clip-move");
+const timelineCanvas=$("timeline-waveform");
+if(timelineCanvas){timelineCanvas.addEventListener("click",event=>{if(!recordingBlob||!lastDurationSeconds)return;const rect=timelineCanvas.getBoundingClientRect(),ratio=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),songTime=ratio*Math.max(1,lastDurationSeconds);const sourceTime=Math.max(clipStart,Math.min(clipEnd||lastDurationSeconds,clipStart+songTime-clipOffset));playback.currentTime=sourceTime;timelinePlayhead=clipOffset+(sourceTime-clipStart);drawTimeline();});}
+playback.addEventListener("timeupdate",()=>{if(!recordingBlob||!Number.isFinite(playback.currentTime))return;timelinePlayhead=clipOffset+(playback.currentTime-clipStart);drawTimeline();});
+playback.addEventListener("ended",()=>{timelinePlayhead=null;drawTimeline();});
 function syncTimeline(){
   const duration=Math.max(1,lastDurationSeconds||0);
   if(trimIn){trimIn.max=Math.max(0,duration-.1);trimIn.value=Math.min(clipStart,Number(trimIn.max));}
   if(trimOut){trimOut.min=trimIn?.value||0;trimOut.max=duration;trimOut.value=Math.max(Number(trimOut.min)+.1,Math.min(clipEnd||duration,duration));}
   if(clipMove){clipMove.max=Math.min(30,Math.max(0,duration));clipMove.value=clipOffset;}
   if($("clip-range-label"))$("clip-range-label").textContent=(clipStart.toFixed(2)+"s – "+(clipEnd||duration).toFixed(2)+"s · starts at "+clipOffset.toFixed(2)+"s");
+  if($("clip-in-value"))$("clip-in-value").textContent=clipStart.toFixed(2)+"s";
+  if($("clip-out-value"))$("clip-out-value").textContent=(clipEnd||duration).toFixed(2)+"s";
   drawTimeline();
 }
 async function loadWaveform(blob){
@@ -81,6 +87,7 @@ function drawTimeline(){
     ctx.fillStyle="#d8d2ff";ctx.font="11px system-ui";ctx.fillText("WAVEFORM WILL APPEAR AFTER ANALYSIS",Math.max(8,left+8),h/2+4);
   }
   ctx.fillStyle="#fff";ctx.font="11px system-ui";ctx.fillText("VOCAL",Math.max(8,left+8),22);
+  if(Number.isFinite(timelinePlayhead)&&timelinePlayhead>=0&&timelinePlayhead<=duration){const x=timelinePlayhead/duration*w;ctx.strokeStyle="#4bd6bd";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,4);ctx.lineTo(x,h-4);ctx.stroke();}
 }
 [trimIn,trimOut,clipMove].forEach(el=>el?.addEventListener("input",()=>{
   if(el===trimIn){clipStart=Number(trimIn.value);if(clipStart>=Number(trimOut.value))trimOut.value=Math.min(Number(trimOut.max),clipStart+.1);}
