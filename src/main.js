@@ -150,7 +150,9 @@ async function generateAIBacking(){
     const style=$("generative-style")?.value||"Nigerian Afro-gospel Amapiano instrumental backing with warm piano, energetic log drums, bass and percussion.";
     const prompt=style+" Instrumental accompaniment only; no lead singer, choir or lyrics. Create a complete backing arrangement that follows the source recording's tempo, melody and phrasing as closely as possible.";
     const form=new FormData();
-    form.append("src_audio",recordingBlob,"holy-saint-vocal."+((recordingBlob.type||"").includes("wav")?"wav":"audio"));
+    const vocalMime=(recordingBlob.type||"").toLowerCase();
+    const vocalExt=vocalMime.includes("wav")?"wav":vocalMime.includes("mpeg")?"mp3":vocalMime.includes("mp4")||vocalMime.includes("m4a")?"m4a":vocalMime.includes("ogg")?"ogg":vocalMime.includes("flac")?"flac":"webm";
+    form.append("src_audio",recordingBlob,"holy-saint-vocal."+vocalExt);
     form.append("task_type","cover");
     form.append("caption",prompt);
     form.append("instruction","Create an instrumental backing track for the supplied vocal recording. Do not generate or reproduce lead vocals or lyrics. Preserve the musical timing and melodic contour as closely as possible.");
