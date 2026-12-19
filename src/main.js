@@ -13,7 +13,7 @@ window.addEventListener("offline",updateConnectionStatus);
 let recorder,stream,chunks=[],audioContext,analyser,meterFrame,timerFrame,startedAt,recordingBlob,playbackUrl,lastTempo=112,hasAnalysis=false,lastKeyRoot=0,lastKeyMode="major",lastMelodyMidi=[];
 const grooveEngine=new GrooveEngine();
 const recordButton=$("record-button"),stopButton=$("stop-button"),analyseButton=$("analyse-button"),playback=$("playback");
-function noteLabelToMidi(label){const match=/^([A-G])([#♯]?)(-?\\d+)$/.exec(label);if(!match)return null;const semitones={C:0,D:2,E:4,F:5,G:7,A:9,B:11};return (Number(match[3])+1)*12+semitones[match[1]]+(match[2]?1:0);}
+function noteLabelToMidi(label){const match=/^([A-G])([#♯]?)(-?\d+)$/.exec(label);if(!match)return null;const semitones={C:0,D:2,E:4,F:5,G:7,A:9,B:11};return (Number(match[3])+1)*12+semitones[match[1]]+(match[2]?1:0);}
 const formatTime=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0");
 function updateTimer(){$("timer").textContent=formatTime((Date.now()-startedAt)/1000);timerFrame=requestAnimationFrame(updateTimer)}
 function monitorInput(){if(!analyser)return;const data=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(data);let sum=0;for(const v of data){const x=(v-128)/128;sum+=x*x}$("input-meter").style.width=Math.min(100,Math.sqrt(sum/data.length)*260)+"%";meterFrame=requestAnimationFrame(monitorInput)}
@@ -36,7 +36,7 @@ matchButton.addEventListener("click",async()=>{
   try{
     grooveEngine.stop();playback.pause();playback.currentTime=0;
     const selectedStyle=activeStyle();
-    await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi});
+    await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,vocalOnsets:lastVocalOnsets});
     await playback.play();
     grooveStop.disabled=false;
     $("groove-status").textContent="Playing with your vocal";
@@ -48,7 +48,7 @@ matchButton.addEventListener("click",async()=>{
   }finally{matchButton.disabled=false;}
 });
 
-groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
+groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,vocalOnsets:lastVocalOnsets});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
 grooveStop.addEventListener("click",()=>{grooveEngine.stop();playback.pause();groovePlay.disabled=false;grooveStop.disabled=true;$("groove-status").textContent="Preview stopped";$("groove-note").textContent="Choose a style and play again. Previously loaded instrument files may be served from your browser cache."});
 
 const processButton=$("process-vocal-button"),processedPlayback=$("processed-playback"),processedDownload=$("processed-download");
@@ -113,7 +113,7 @@ mixButton.addEventListener("click",async()=>{
   try{
     const polished=await processVocal(recordingBlob);
     const selectedStyle=activeStyle();
-    const webmResult=await grooveEngine.exportMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi});
+    const webmResult=await grooveEngine.exportMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,vocalOnsets:lastVocalOnsets});
     $( "mix-status" ).textContent="Mastering mix and exporting WAV…";
     const result=await masterMix(webmResult);
     const extension="wav";
