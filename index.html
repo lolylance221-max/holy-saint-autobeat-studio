@@ -31,6 +31,15 @@
 <div class="groove-actions"><button class="record-button" id="groove-play">▶ Play groove</button><button class="secondary-button" id="groove-stop" disabled>Stop</button></div><button class="secondary-button full-width" id="match-vocal-button">♫ Automatically build around my vocal</button>
 <p class="hint" id="groove-note">Preview a four-on-the-floor-inspired African rhythm. Tempo can be adjusted to match your song.</p>
 </section>
+
+<section class="analysis-card">
+<div class="section-heading"><div><p class="eyebrow">STEP 04</p><h2>Automatic vocal polish</h2></div><span class="status-dot" id="processing-status">Ready</span></div>
+<p class="hint">Create a separate processed WAV with gentle low-cut EQ, vocal presence, compression and subtle room reverb. Your original recording is kept safe.</p>
+<button class="record-button full-width" id="process-vocal-button">✨ Automatically polish my vocal</button>
+<audio id="processed-playback" controls hidden></audio>
+<a id="processed-download" class="download-link" hidden>Download processed vocal (WAV)</a>
+<p class="hint" id="processing-note">Pitch correction, timing correction and advanced noise removal are not included in this first processing pass.</p>
+</section>
 <section class="next-card"><p class="eyebrow">NEXT IN THE ENGINE ROADMAP</p><h2>Build the arrangement around your performance.</h2><p>The studio estimates your vocal melody and key, then uses a suggested chord progression to shape the accompaniment. Full polyphonic chord recognition, vocal correction, mixing and mastering are still in development.</p></section>
 </main>
 <footer>HOLY SAINT AUTOBEAT STUDIO <span>EARLY ENGINE BUILD · 0.3.0</span></footer>
