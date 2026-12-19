@@ -38,7 +38,15 @@
 <button class="record-button full-width" id="process-vocal-button">✨ Automatically polish my vocal</button>
 <audio id="processed-playback" controls hidden></audio>
 <a id="processed-download" class="download-link" hidden>Download processed vocal (WAV)</a>
-<p class="hint" id="processing-note">This gentle noise gate reduces quiet background sound; it is not studio-grade noise removal. Pitch correction and timing repair are not included yet.</p>
+<p class="hint" id="processing-note">This gentle noise gate reduces quiet background sound; it is not studio-grade noise removal. Automatic pitch tuning is available in the next step; timing repair is still in development.</p>
+</section>
+<section class="analysis-card">
+<div class="section-heading"><div><p class="eyebrow">STEP 05</p><h2>Automatic pitch tuning</h2></div><span class="status-dot" id="tuning-status">Ready</span></div>
+<p class="hint">Use the estimated key from your vocal analysis to gently move clear, single-note singing toward the nearest scale notes. Analyse your vocal first. Your original recording remains unchanged.</p>
+<button class="record-button full-width" id="tune-vocal-button">♫ Automatically tune my vocal</button>
+<audio id="tuned-playback" controls hidden></audio>
+<a id="tuned-download" class="download-link" hidden>Download tuned vocal (WAV)</a>
+<p class="hint" id="tuning-note">This is an early experimental pitch tuner, not studio-grade correction. Review the result for artifacts, especially with vibrato, harmonies or noisy recordings.</p>
 </section>
 <section class="analysis-card">
 <div class="section-heading"><div><p class="eyebrow">STEP 06</p><h2>Automatic song mixing</h2></div><span class="status-dot" id="mix-status">Ready</span></div>
