@@ -461,7 +461,7 @@ matchButton.addEventListener("click",async()=>{
   if(!recordingBlob){$("groove-status").textContent="Record a vocal first";$("groove-note").textContent="Record your singing, then analyse it before matching the groove.";return;}
   if(!hasAnalysis){$("groove-status").textContent="Analysing your vocal…";await runAnalysis();if(!hasAnalysis){$("groove-status").textContent="Could not find a clear pulse";$("groove-note").textContent="This recording has no reliable automatic tempo estimate. Try a vocal take with a clearer rhythmic pulse.";return;}}
   matchButton.disabled=true;groovePlay.disabled=true;
-  $("groove-status").textContent="Building vocal-matched groove…";
+  $("groove-status").textContent="Building your beat around the vocal…";
   $("groove-note").textContent="Loading the selected African instruments at your analysed tempo.";
   try{
     grooveEngine.stop();playback.pause();playback.currentTime=0;
@@ -470,17 +470,17 @@ matchButton.addEventListener("click",async()=>{
     await grooveEngine.start({bpm:producer.bpm,style:selectedStyle,beatMode:true,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,midiNotes:midiSequencer.getNotes(),harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,durationSeconds:lastDurationSeconds,drumPattern:producer.drumPattern,trackLevels:getTrackLevels(),trackControls:getTrackControls()});
     await playback.play();
     grooveStop.disabled=false;
-    $("groove-status").textContent="Playing with your vocal";
+    $("groove-status").textContent="Beat playing with your vocal";
     $("groove-note").textContent="Your vocal is playing with "+styleLabel(selectedStyle)+" at "+grooveTempo.value+" BPM, using the estimated "+$("key-value").textContent+" key for a suggested chord bed. The chord progression is an arrangement guess, not confirmed chord recognition.";
   }catch(e){
     grooveEngine.stop();groovePlay.disabled=false;grooveStop.disabled=true;
     $("groove-status").textContent="Could not start matched playback";
-    $("groove-note").textContent=e.message||"Try playing the groove again.";
+    $("groove-note").textContent=e.message||"Try previewing the beat again.";
   }finally{matchButton.disabled=false;}
 });
 
-groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const producer=aiProducerPlan(),selectedStyle=producer.style;await grooveEngine.start({bpm:producer.bpm,style:selectedStyle,beatMode:true,drumPattern:producer.drumPattern,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,drumPattern:getDrumPattern(),trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes()});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
-grooveStop.addEventListener("click",()=>{grooveEngine.stop();playback.pause();groovePlay.disabled=false;grooveStop.disabled=true;$("groove-status").textContent="Preview stopped";$("groove-note").textContent="Choose a style and play again. Previously loaded instrument files may be served from your browser cache."});
+groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const producer=aiProducerPlan(),selectedStyle=producer.style;await grooveEngine.start({bpm:producer.bpm,style:selectedStyle,beatMode:true,drumPattern:getDrumPattern(),keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes()});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African beat pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
+grooveStop.addEventListener("click",()=>{grooveEngine.stop();playback.pause();groovePlay.disabled=false;grooveStop.disabled=true;$("groove-status").textContent="Preview stopped";$("groove-note").textContent="Choose a beat style and play again. Previously loaded instrument files may be served from your browser cache."});
 
 const processButton=$("process-vocal-button"),processedPlayback=$("processed-playback"),processedDownload=$("processed-download");
 let processedUrl=null;
