@@ -1,51 +1,50 @@
-# ChatGPT connection setup
+# Holy Saint AutoBeat Studio — ChatGPT bridge
 
-This repository contains a small bridge for a dedicated ChatGPT GPT Action.
+## What has been built
 
-## What it does
+The repository now includes:
+- A secure Render backend that accepts one audio file reference from ChatGPT.
+- A short-lived private import link for the studio.
+- A GitHub Pages importer that downloads the vocal and starts the studio's existing automatic analysis.
+- A 30-minute expiry for imported recordings. The bridge keeps audio in memory only; it does not permanently store the recording.
 
-1. A user attaches one vocal recording to the Holy Saint Producer GPT.
-2. The GPT Action passes the conversation file reference to this bridge.
-3. The bridge securely downloads the temporary OpenAI file URL and holds the audio in memory for 30 minutes.
-4. The bridge returns a private, short-lived studio import link.
-5. Opening that link loads the vocal into the GitHub Pages studio, where the existing browser analysis and production workflow runs.
+The backend does not call the OpenAI API and does not need an OpenAI API key.
 
-The bridge does not call the OpenAI API and does not require an OpenAI API key. It uses the GPT Action file-reference feature. It does not permanently store audio.
+## Important ChatGPT account limitation
 
-## Deploy on Render
+As of December 2026:
+- New custom GPT creation is no longer available on personal ChatGPT accounts, and custom GPTs have been retired on the standard schedule.
+- ChatGPT Sites are not available on Free or Go. Sites are available on Plus, Pro, Business and Enterprise.
+- A Site-hosted plugin can expose MCP tools that accept ChatGPT file attachments. A direct custom MCP server connection has separate Business/Enterprise/Edu workspace requirements.
 
-1. In Render, create a new Blueprint from this GitHub repository.
-2. Render reads `render.yaml` and creates the free web service `holy-saint-autobeat-bridge`.
-3. Render generates `STUDIO_API_TOKEN` privately. Do not put it in GitHub.
+Therefore, this bridge is prepared, but a direct in-chat connection cannot be activated on a personal Free account through a new custom GPT or a ChatGPT Site.
+
+## Deploy the bridge on Render
+
+1. Open Render and create a new Blueprint from this GitHub repository.
+2. Render reads `render.yaml` and creates the `holy-saint-autobeat-bridge` web service.
+3. Render generates `STUDIO_API_TOKEN` privately. Keep it out of GitHub and chat messages.
 4. Wait for the service to become Live.
-5. Test `https://YOUR-SERVICE.onrender.com/health`. It should return `ok: true` and `configured: true`.
+5. Open `https://YOUR-SERVICE.onrender.com/health`. It should return `ok: true` and `configured: true`.
 
-The free Render instance may sleep and its in-memory jobs are lost if the service restarts. Import the vocal promptly after the GPT returns the link. Each import link expires after 30 minutes.
+The free Render instance can sleep, and its in-memory jobs are lost if the service restarts. Import a vocal promptly after ChatGPT returns the link.
 
-## Create the dedicated GPT
+## Connect through ChatGPT Sites when available
 
-1. In ChatGPT, open Explore GPTs / My GPTs and create a GPT named **Holy Saint Producer**.
-2. In Configure, open Actions and choose Create new action.
-3. Set Authentication to API Key, Auth Type to Bearer.
-4. Copy the value of `STUDIO_API_TOKEN` from Render's Environment settings into the GPT Action API key field. Never paste it into this repository or the GPT's written instructions.
-5. Import the OpenAPI schema from `https://YOUR-SERVICE.onrender.com/openapi.json`.
-6. Add the instructions below and save the GPT.
+For an account with ChatGPT Sites access (Plus, Pro, Business or Enterprise):
 
-## GPT instructions
+1. Create a private Site on ChatGPT web.
+2. Ask ChatGPT to add an MCP tool named `send_vocal_to_holy_saint_studio`.
+3. The tool should accept exactly one audio file using the ChatGPT file-input extension (`_meta["openai/fileParams"]`).
+4. It should POST JSON to `https://YOUR-SERVICE.onrender.com/v1/import-vocal` with the file reference in `openaiFileIdRefs`. The bridge accepts the MCP file-reference fields `download_url`, `file_name`, `file_id`, and `mime_type`.
+5. Store the Render `STUDIO_API_TOKEN` as a Site secret and send it as an Authorization Bearer token. Never put the token in public Site content or source code.
+6. Return the exact `studioImportUrl` from the API response as a link.
+7. Add a skill instructing ChatGPT to analyse the attached vocal, call the tool, and direct the user to open the returned studio link.
 
-You are Holy Saint Producer, the user's vocal-first music production assistant.
+The Site owner must publish the Site to create its plugin. Test the file transfer with a short vocal before relying on it.
 
-When the user attaches a singing or vocal recording and asks to produce it:
-- Listen to and analyse the recording first. Describe the vocal's musical feel, likely pulse/tempo, phrasing, melodic contour, energy and pauses. Be honest where estimates are uncertain.
-- Call `sendVocalToHolySaintStudio` with the attached conversation file using `openaiFileIdRefs`. Do not ask the user to upload the same file again.
-- Return the exact `studioImportUrl` as a clickable link and explain that it imports the vocal into Holy Saint AutoBeat Studio.
-- The studio performs its own local vocal analysis after import. Tell the user to tap **Create my finished song** when analysis completes.
-- Do not claim that the song is already rendered or mastered. The link transfers the vocal; the existing studio performs the actual production and export.
-- Default to an original African Gospel / Afrobeats / Amapiano / Highlife arrangement that fits the actual vocal, not a generic preset. Do not force a genre if the recording suggests another feel.
-- Do not copy another artist's recording or melody. Keep the user's vocal as the lead.
+## What happens after import
 
-If no audio file is attached, ask the user to attach the vocal recording.
+Opening the returned link loads the vocal into the GitHub Pages studio. The studio analyses the recording automatically. When analysis finishes, tap **Create my finished song**. The existing browser production engine then builds and exports the arrangement.
 
-## OpenAPI schema
-
-The running bridge serves its current OpenAPI document at `/openapi.json`. Import that URL after deployment so the service URL is correct.
+This is a vocal-transfer bridge, not a claim that the song has already been rendered by ChatGPT.
