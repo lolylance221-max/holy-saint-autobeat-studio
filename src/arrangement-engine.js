@@ -254,7 +254,7 @@ export class GrooveEngine {
     const c=this.ctx,o=c.createOscillator(),g=c.createGain();o.type="sine";
     o.frequency.setValueAtTime(125,time);o.frequency.exponentialRampToValueAtTime(42,time+.13);
     g.gain.setValueAtTime(.7*power,time);g.gain.exponentialRampToValueAtTime(.001,time+.22);
-    o.connect(g);g.connect(this.musicBus||this.master);o.start(time);o.stop(time+.23);
+    o.connect(g);g.connect(this.trackBuses?.drums||this.musicBus||this.master);o.start(time);o.stop(time+.23);
   }
   noise(time,duration,gain,frequency){
     const c=this.ctx,n=Math.floor(c.sampleRate*duration),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
