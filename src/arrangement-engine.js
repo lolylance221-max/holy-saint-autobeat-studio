@@ -151,6 +151,17 @@ export class GrooveEngine {
     while(remaining>0){value+=direction;const pc=((value-this.keyRoot)%12+12)%12;if(scale.includes(pc))remaining--;}
     return value;
   }
+  nearestChordTone(note,chord){
+    const tones=chord.map(n=>((n%12)+12)%12);
+    let best=note,bestDistance=Infinity;
+    for(let candidate=note-6;candidate<=note+6;candidate++){
+      if(tones.includes(((candidate%12)+12)%12)){
+        const distance=Math.abs(candidate-note);
+        if(distance<bestDistance){best=candidate;bestDistance=distance;}
+      }
+    }
+    return best;
+  }
   chordForBar(bar){
     const degrees=this.keyMode==="minor"?[0,7,8,3]:[0,7,9,5];
     const root=this.keyRoot+degrees[bar%4];
@@ -162,15 +173,18 @@ export class GrooveEngine {
     if(this.harmonyEnabled&&this.melodyEvents.length){
       while(this.harmonyCursor<this.melodyEvents.length&&this.melodyEvents[this.harmonyCursor].time<elapsed-.065)this.harmonyCursor++;
       const event=this.melodyEvents[this.harmonyCursor];
-      if(event&&Math.abs(event.time-elapsed)<=.065){
-        const duration=Math.max(.18,Math.min(.72,(this.melodyEvents[this.harmonyCursor+1]?.time-event.time)||.42));
+      const gridTolerance=Math.max(.065,Math.min(.12,(60/this.bpm)/8));
+      if(event&&Math.abs(event.time-elapsed)<=gridTolerance){
+        const duration=Math.max(.20,Math.min(.68,(this.melodyEvents[this.harmonyCursor+1]?.time-event.time)||.40));
         const lead=event.midi;
-        const soprano=this.scaleTranspose(lead,2);
-        const alto=this.scaleTranspose(lead,-2);
-        const tenor=this.scaleTranspose(lead,-4);
-        this.sample("choir",Math.max(60,Math.min(88,soprano+12)),t,duration,.12);
-        this.sample("choir",Math.max(52,Math.min(80,alto)),t,duration,.105);
-        this.sample("choir",Math.max(43,Math.min(72,tenor)),t,duration,.10);
+        const chord=this.chordForBar(bar);
+        // Keep each part close to the scale harmony, then gently favour the current chord.
+        const soprano=this.nearestChordTone(this.scaleTranspose(lead,2)+12,chord.map(n=>n+12));
+        const alto=this.nearestChordTone(this.scaleTranspose(lead,-2),chord);
+        const tenor=this.nearestChordTone(this.scaleTranspose(lead,-4),chord.map(n=>n-12));
+        this.sample("choir",Math.max(64,Math.min(88,soprano)),t,duration,.082);
+        this.sample("choir",Math.max(52,Math.min(78,alto)),t,duration,.073);
+        this.sample("choir",Math.max(43,Math.min(69,tenor)),t,duration,.068);
         this.harmonyCursor++;
       }
     }
