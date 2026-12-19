@@ -110,7 +110,11 @@ if(timelineCanvas){timelineCanvas.addEventListener("click",event=>{
   if(hit){selectedClipId=hit.id;syncSelectedClip();playback.currentTime=hit.start+(songTime-hit.offset);syncTimeline();}
   else drawTimeline();
 });}
-playback.addEventListener("timeupdate",()=>{if(!recordingBlob||!Number.isFinite(playback.currentTime))return;timelinePlayhead=clipOffset+(playback.currentTime-clipStart);drawTimeline();});
+playback.addEventListener("timeupdate",()=>{
+  if(!recordingBlob||!Number.isFinite(playback.currentTime))return;
+  const playingClip=vocalClips.find(clip=>playback.currentTime>=clip.start&&playback.currentTime<=clip.end);
+  timelinePlayhead=playingClip?playingClip.offset+(playback.currentTime-playingClip.start):null;drawTimeline();
+});
 playback.addEventListener("ended",()=>{timelinePlayhead=null;drawTimeline();});
 function syncTimeline(){
   const duration=Math.max(1,lastDurationSeconds||0),clip=selectedClip();
@@ -417,7 +421,7 @@ mp3Button.addEventListener("click",async()=>{
 mixButton.addEventListener("click",async()=>{
   if(!recordingBlob){$("mix-status").textContent="Record a vocal first";$("mix-note").textContent="Record and analyse your singing before creating the finished mix.";return;}
   if(!hasAnalysis){$("mix-status").textContent="Analysing vocal…";await runAnalysis();}
-  mixButton.disabled=true;
+  mixButton.disabled=true;mp3Button.disabled=true;
   $("mix-status").textContent="Polishing and mixing…";
   $("mix-note").textContent="Polishing the vocal, loading instrument samples and rendering the complete song offline to PCM WAV. Keep this page open until rendering finishes.";
   try{
