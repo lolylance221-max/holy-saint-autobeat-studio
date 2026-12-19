@@ -56,3 +56,8 @@
 /* Vocal AI Studio remains visible in the compact production workflow. */
 .studio>.analysis-card.vocal-ai-card{display:block!important;margin-top:18px}
 .vocal-ai-card audio{display:block}
+
+/* Full generative model handoff remains visible in the simplified mobile workflow. */
+.studio>.analysis-card.generative-ai-card{display:block!important;margin-top:18px}
+.generative-ai-card .generative-model-link{display:block;text-align:center;text-decoration:none;line-height:1.45}
+#ai-beat-preview{display:block;width:100%;margin-top:14px}
