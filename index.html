@@ -34,11 +34,11 @@
 <section class="arrangement-card">
 <div class="section-heading"><div><p class="eyebrow">STEP 03</p><h2>African Beat Builder</h2></div><span class="status-dot" id="groove-status">Ready to build</span></div>
 <p class="hint">Your on-device AI Producer studies the vocal tempo, attack density, melody range and phrase gaps, then chooses an African style and builds a strong, steady beat around the singer. No paid AI API key is required. The instrument sounds are generated locally by the studio engine.</p>
-<label class="control-label" for="groove-style">African sound</label><select id="groove-style" class="studio-select"><option value="auto" selected>AI Producer — choose the sound automatically</option><option value="afrobeats">Afrobeats — bounce and percussion</option><option value="amapiano">Amapiano — log-drum-inspired bass</option><option value="highlife">Highlife — bright guitar-style rhythm</option><option value="gospel">African Gospel — full worship groove</option></select>
+<label class="control-label" for="groove-style">African sound</label><select id="groove-style" class="studio-select"><option value="auto" selected>AI Producer — choose the sound automatically</option><option value="afrobeats">Afrobeats — bounce and percussion</option><option value="amapiano">Amapiano — log-drum-inspired bass</option><option value="highlife">Highlife — bright guitar-style rhythm</option><option value="gospel">African Gospel — powerful worship beat</option></select>
 <label class="control-label" for="groove-tempo">Tempo <strong id="groove-tempo-value">112 BPM</strong></label><input id="groove-tempo" class="tempo-slider" type="range" min="40" max="220" value="112" disabled>
 <label class="control-label" for="harmony-enabled"><input id="harmony-enabled" type="checkbox"> Add experimental soprano, alto and tenor choir harmonies</label><p class="hint">Uses the detected single-note melody to create three sampled choir parts. Results depend on melody and key accuracy; these are choir-instrument harmonies, not separate human singers.</p>
 <div class="groove-actions"><button class="record-button" id="groove-play">▶ Preview beat</button><button class="secondary-button" id="groove-stop" disabled>Stop</button></div><button class="secondary-button full-width" id="match-vocal-button">✦ AI PRODUCER: Build a beat around my vocal</button>
-<p class="hint" id="groove-note">AI Producer will analyse your vocal and make arrangement decisions. Choose Auto to let it select the style, or choose a style yourself.</p>
+<p class="hint" id="groove-note">AI Producer will analyse your vocal and build a steady, energetic beat around its timing. Choose Auto to let it select the style, or choose a style yourself.</p>
 </section>
 
 <section class="analysis-card timeline-card">
@@ -71,7 +71,7 @@
 </section>
 <section class="analysis-card channel-rack-card">
 <div class="section-heading"><div><p class="eyebrow">FL STUDIO WORKFLOW</p><h2>Channel Rack · Drum Sequencer</h2></div><span class="status-dot" id="rack-status">16-step pattern</span></div>
-<p class="hint">Build your own drum pattern. Tap the steps to switch each sound on or off. This pattern replaces the beat engine's default drum hits during playback and song export; it does not replace your imported beat.</p>
+<p class="hint">Build your own drum pattern. Tap the steps to switch each sound on or off. This pattern controls the kick, snare, hats and shaker in your beat.</p>
 <div class="rack-toolbar"><button class="secondary-button" id="rack-clear" type="button">Clear pattern</button><button class="secondary-button" id="rack-default" type="button">Restore style pattern</button></div>
 <div id="channel-rack" class="channel-rack" aria-label="Drum channel rack"></div>
 <p class="hint" id="rack-count">Edit kick, snare, closed hi-hat and shaker steps.</p>
