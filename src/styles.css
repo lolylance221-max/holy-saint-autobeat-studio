@@ -27,3 +27,5 @@
 .audio-track-row input[type=range]{max-width:110px;accent-color:#9b8cf7}
 .audio-track-row button{grid-column:1/-1}
 @media(min-width:600px){.audio-track-row{grid-template-columns:1.4fr 1fr 1fr auto}.audio-track-row strong{grid-column:auto}.audio-track-row button{grid-column:auto}}
+
+.subsection-title{font-size:14px;color:#d9dcf2;margin:20px 0 6px}.timeline-card #multitrack-timeline{display:block;width:100%;height:auto;margin:12px 0;border:1px solid #343b5b;border-radius:12px;background:#101528;cursor:pointer;touch-action:pan-y}.analysis-card #midi-roll{display:block;width:100%;height:auto;margin:14px 0;border:1px solid #343b5b;border-radius:10px;touch-action:pan-y}
