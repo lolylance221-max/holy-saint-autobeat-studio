@@ -62,3 +62,10 @@ The sample-instrument engine loads GeneralUser GS-derived presets through WebAud
 The studio now links to the public ACE-Step 1.5 Hugging Face Space for genuine generative music tasks, including vocal-to-accompaniment workflows where available in the model UI. The workflow is: upload the same vocal in ACE-Step, choose Vocal2BGM, generate and download the backing track, then import that audio into the studio using **Import AI-generated instrumental**. The imported backing becomes a separate audio track for the studio mix and export.
 
 This is currently a manual model handoff, not a direct API integration. The public Space uses shared free ZeroGPU with daily quotas and queue availability; it is not unlimited or guaranteed to be available. The phone only provides the browser interface; generation runs remotely. The existing on-device beat engine remains available as a fallback. No generated accompaniment is claimed until the user has actually run the model and imported its output.
+
+
+## Direct vocal-to-model generation
+
+The studio now has a server-side bridge route at `POST /v1/generate-accompaniment`. It accepts the lead vocal as a raw audio request body, connects to the public ACE-Step 1.5 Hugging Face Gradio Space with the official `@gradio/client`, discovers a Vocal2BGM/accompaniment endpoint, uploads the vocal, requests generation, retrieves the generated audio and returns it to the browser. The browser then adds the returned audio as an arrangement track automatically.
+
+This integration depends on the public Space exposing a discoverable Vocal2BGM endpoint and a free GPU slot. Public Space queues, sleep/wake behavior, rate limits and API changes can make generation unavailable. The bridge limits each client connection to two requests per hour and accepts up to 50 MB of vocal audio. No generated result is promised until the live endpoint has completed an actual test.
