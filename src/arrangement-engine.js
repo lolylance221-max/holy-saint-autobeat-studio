@@ -256,6 +256,49 @@ export class GrooveEngine {
     g.gain.setValueAtTime(.7*power,time);g.gain.exponentialRampToValueAtTime(.001,time+.22);
     o.connect(g);g.connect(this.trackBuses?.drums||this.musicBus||this.master);o.start(time);o.stop(time+.23);
   }
+  snare(time,power=1){
+    const c=this.ctx;
+    const noiseLength=Math.floor(c.sampleRate*.19);
+    const buffer=c.createBuffer(1,noiseLength,c.sampleRate),data=buffer.getChannelData(0);
+    for(let i=0;i<noiseLength;i++)data[i]=(Math.random()*2-1);
+    const source=c.createBufferSource(),filter=c.createBiquadFilter(),noiseGain=c.createGain();
+    source.buffer=buffer;filter.type="bandpass";filter.frequency.value=1850;filter.Q.value=.8;
+    noiseGain.gain.setValueAtTime(.34*power,time);noiseGain.gain.exponentialRampToValueAtTime(.001,time+.17);
+    source.connect(filter);filter.connect(noiseGain);noiseGain.connect(this.trackBuses?.drums||this.musicBus);source.start(time);
+    const osc=c.createOscillator(),body=c.createGain();osc.type="triangle";osc.frequency.setValueAtTime(185,time);
+    osc.frequency.exponentialRampToValueAtTime(95,time+.075);body.gain.setValueAtTime(.20*power,time);body.gain.exponentialRampToValueAtTime(.001,time+.11);
+    osc.connect(body);body.connect(this.trackBuses?.drums||this.musicBus);osc.start(time);osc.stop(time+.12);
+  }
+  hat(time,duration=.025,volume=.08){
+    const c=this.ctx,n=Math.max(1,Math.floor(c.sampleRate*duration));
+    const buffer=c.createBuffer(1,n,c.sampleRate),data=buffer.getChannelData(0);
+    for(let i=0;i<n;i++)data[i]=Math.random()*2-1;
+    const source=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain();
+    source.buffer=buffer;filter.type="highpass";filter.frequency.value=7600;
+    gain.gain.setValueAtTime(volume,time);gain.gain.exponentialRampToValueAtTime(.0001,time+duration);
+    source.connect(filter);filter.connect(gain);gain.connect(this.trackBuses?.drums||this.musicBus);source.start(time);
+  }
+  shaker(time,duration=.05,volume=.04){
+    const c=this.ctx,n=Math.max(1,Math.floor(c.sampleRate*duration));
+    const buffer=c.createBuffer(1,n,c.sampleRate),data=buffer.getChannelData(0);
+    for(let i=0;i<n;i++)data[i]=(Math.random()*2-1)*(Math.random()>.45?1:.25);
+    const source=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain();
+    source.buffer=buffer;filter.type="highpass";filter.frequency.value=4200;
+    gain.gain.setValueAtTime(volume,time);gain.gain.exponentialRampToValueAtTime(.0001,time+duration);
+    source.connect(filter);filter.connect(gain);gain.connect(this.trackBuses?.drums||this.musicBus);source.start(time);
+  }
+  tom(time,frequency=100,volume=.08){
+    const c=this.ctx,osc=c.createOscillator(),gain=c.createGain();
+    osc.type="sine";osc.frequency.setValueAtTime(frequency*1.7,time);osc.frequency.exponentialRampToValueAtTime(frequency,time+.09);
+    gain.gain.setValueAtTime(volume,time);gain.gain.exponentialRampToValueAtTime(.0001,time+.20);
+    osc.connect(gain);gain.connect(this.trackBuses?.drums||this.musicBus);osc.start(time);osc.stop(time+.21);
+  }
+  rim(time,duration=.035,volume=.045){
+    const c=this.ctx,osc=c.createOscillator(),gain=c.createGain(),filter=c.createBiquadFilter();
+    osc.type="square";osc.frequency.value=1850;filter.type="highpass";filter.frequency.value=1200;
+    gain.gain.setValueAtTime(volume,time);gain.gain.exponentialRampToValueAtTime(.0001,time+duration);
+    osc.connect(filter);filter.connect(gain);gain.connect(this.trackBuses?.drums||this.musicBus);osc.start(time);osc.stop(time+duration+.005);
+  }
   noise(time,duration,gain,frequency){
     const c=this.ctx,n=Math.floor(c.sampleRate*duration),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
     for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
@@ -294,13 +337,33 @@ export class GrooveEngine {
   }
   sectionEnergy(section){return ({intro:.42,verse:.68,pre:.84,chorus:1,final:1.08,outro:.34,loop:.82})[section]||.7;}
   chordForBar(bar){
-    const degrees=this.keyMode==="minor"?[0,7,8,3]:[0,7,9,5];
-    const root=this.keyRoot+degrees[bar%4];
-    const third=this.keyMode==="minor"?3:4;
-    return [root+48,root+48+third,root+55,root+60];
+    // Four-bar pop/gospel/Afrobeats progressions with seventh colours.
+    const major=[
+      {degree:0,intervals:[0,4,7,11]},
+      {degree:7,intervals:[0,4,7,10]},
+      {degree:9,intervals:[0,3,7,10]},
+      {degree:5,intervals:[0,4,7,11]}
+    ];
+    const minor=[
+      {degree:0,intervals:[0,3,7,10]},
+      {degree:8,intervals:[0,4,7,11]},
+      {degree:3,intervals:[0,4,7,11]},
+      {degree:10,intervals:[0,4,7,10]}
+    ];
+    const item=(this.keyMode==="minor"?minor:major)[((bar%4)+4)%4];
+    const root=48+this.keyRoot+item.degree;
+    return item.intervals.map(interval=>root+interval);
   }
+  bassNoteForBar(bar){return this.chordForBar(bar)[0]-12;}
+  scaleNoteForBar(bar,degree,octave=60){
+    const scale=this.keyMode==="minor"?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11];
+    const root=this.keyRoot+scale[((degree%7)+7)%7];
+    return octave+root;
+  }
+
   playStep(s,t,bar){
     const elapsed=t-this.songStartTime;
+    const chord=this.chordForBar(bar);
     if(this.harmonyEnabled&&this.melodyEvents.length){
       while(this.harmonyCursor<this.melodyEvents.length&&this.melodyEvents[this.harmonyCursor].time<elapsed-.065)this.harmonyCursor++;
       const event=this.melodyEvents[this.harmonyCursor];
@@ -308,8 +371,6 @@ export class GrooveEngine {
       if(event&&Math.abs(event.time-elapsed)<=gridTolerance){
         const duration=Math.max(.20,Math.min(.68,(this.melodyEvents[this.harmonyCursor+1]?.time-event.time)||.40));
         const lead=event.midi;
-        const chord=this.chordForBar(bar);
-        // Keep each part close to the scale harmony, then gently favour the current chord.
         const soprano=this.nearestChordTone(this.scaleTranspose(lead,2)+12,chord.map(n=>n+12));
         const alto=this.nearestChordTone(this.scaleTranspose(lead,-2),chord);
         const tenor=this.nearestChordTone(this.scaleTranspose(lead,-4),chord.map(n=>n-12));
@@ -321,24 +382,26 @@ export class GrooveEngine {
     }
     while(this.onsetCursor<this.vocalOnsets.length&&this.vocalOnsets[this.onsetCursor]<elapsed-.045)this.onsetCursor++;
     if(this.onsetCursor<this.vocalOnsets.length&&Math.abs(this.vocalOnsets[this.onsetCursor]-elapsed)<=.045){
-      this.noise(t,.045,.055,2600);
-      this.onsetCursor++;
+      this.rim(t,.035,.045);this.onsetCursor++;
     }
     const section=this.sectionForBar(bar),energy=this.sectionEnergy(section);
     const chorus=section==="chorus"||section==="final";
     const intro=section==="intro",outro=section==="outro";
     const fill=(bar%4===3)&&!intro&&!outro;
-    if(s===0&&!outro){const chord=this.chordForBar(bar);chord.forEach(n=>this.sample("piano",n,t,1.25,(this.style==="gospel"?.20:.105)*energy));if(!intro)this.sample("electricPiano",chord[1]+12,t+.018,.72,.075*energy);}
-    if(s===8&&!intro&&!outro&&this.style!=="highlife"){const chord=this.chordForBar(bar);[chord[0],chord[1],chord[2]].forEach(n=>this.sample("electricPiano",n+12,t,.58,(chorus?.105:.065)*energy));}
-    // Sparse melodic responses follow the detected vocal note contour.
-    // This is a guide layer, not full polyphonic transcription.
-    if(this.melodyNotes.length && [2,6,10,14].includes(s)){
+    if(s===0&&!outro){
+      chord.forEach(n=>this.sample("piano",n,t,1.25,(this.style==="gospel"?.19:.105)*energy));
+      if(!intro)this.sample("electricPiano",chord[1]+12,t+.018,.72,.07*energy);
+    }
+    if(s===8&&!intro&&!outro&&this.style!=="highlife"){
+      chord.slice(0,3).forEach(n=>this.sample("electricPiano",n+12,t,.58,(chorus?.10:.06)*energy));
+    }
+    // Sparse call-and-response follows the detected vocal contour in the actual key.
+    if(this.melodyNotes.length&&[2,6,10,14].includes(s)){
       const phraseIndex=(bar*4+[2,6,10,14].indexOf(s))%this.melodyNotes.length;
       const sungNote=this.melodyNotes[phraseIndex];
       const responseNote=Math.max(48,Math.min(88,sungNote+12));
-      const instrument=this.style==="gospel"?"organ":this.style==="amapiano"?"piano":"guitar";
-      const volume=this.style==="gospel"?.12:.16;
-      this.sample(instrument,responseNote,t,.24,volume);
+      const instrument=this.style==="gospel"?"organ":this.style==="amapiano"?"piano":"cleanGuitar";
+      this.sample(instrument,responseNote,t,.24,this.style==="gospel"?.11:.13);
     }
     const patterns={
       afrobeats:[[0,6,10,14],[0,7,10,13],[0,5,8,11,14],[0,6,9,12,15]],
@@ -347,41 +410,45 @@ export class GrooveEngine {
       gospel:[[0,6,8,14],[0,4,8,12],[0,7,8,14],[0,6,10,12,14]]
     };
     const kicks=(patterns[this.style]||patterns.afrobeats)[bar%4];
-    if(!intro&&!outro&&kicks.includes(s))this.kick(t,(fill&&s>=12?1.12:1)*energy);
-    if(!intro&&!outro&&[4,12].includes(s))this.noise(t,.105,(this.style==="gospel"?.17:.13)*energy,1450);
+    if(!intro&&!outro&&kicks.includes(s))this.kick(t,(fill&&s>=12?1.1:1)*energy);
+    if(!intro&&!outro&&[4,12].includes(s))this.snare(t,.92*energy);
     if(!intro&&!outro&&(this.style==="amapiano"||this.style==="afrobeats")){
-      if(s%2===0)this.noise(t,.028,(bar%2===0?.052:.038)*energy,6500);
-      if((bar===1||bar===3)&&[3,11,15].includes(s))this.noise(t,.045,.045,5200);
+      if(s%2===0)this.hat(t,.022,(bar%2===0?.09:.065)*energy);
+      if((bar===1||bar===3)&&[3,11,15].includes(s))this.shaker(t,.045,.045*energy);
     }else if(!intro&&!outro){
-      if(s%4===2)this.noise(t,.04,.035*energy,4800);
-      if(this.style==="highlife"&&[3,7,11,15].includes(s))this.noise(t,.025,.025,7200);
+      if(s%4===2)this.hat(t,.035,.055*energy);
+      if(this.style==="highlife"&&[3,7,11,15].includes(s))this.shaker(t,.025,.035*energy);
     }
-    const bassMidi=this.style==="highlife"?33:31;
+    const bassMidi=this.bassNoteForBar(bar);
     if(!intro&&!outro&&(this.style==="amapiano"?[0,3,7,10,14]:[0,6,10,14]).includes(s)){
       const note=bassMidi+((s===10||s===14)?12:0);
-      this.sample(this.style==="amapiano"?"synthBass":"bass",note,t,.42,(this.style==="amapiano"?.48:.42)*energy);
+      this.sample(this.style==="amapiano"?"synthBass":"bass",note,t,.42,(this.style==="amapiano"?.46:.40)*energy);
     }
-    if(this.style==="amapiano"&&[3,7,11,15].includes(s)){
-      const notes=[43,41,46,43];this.sample("synthBass",notes[bar%4]+(s===11?5:0),t,.3,.68*energy);
+    if(this.style==="amapiano"&&!intro&&!outro&&[3,7,11,15].includes(s)){
+      const offsets=[7,5,10,7];
+      this.sample("synthBass",bassMidi+offsets[bar%4]+(s===11?5:0),t,.30,.56*energy);
     }
-    if(this.style==="highlife"&&[2,6,10,14].includes(s)){
-      const roots=[64,65,67,69];const n=roots[Math.floor(bar+s/4)%4];
-      this.sample("cleanGuitar",n,t,.34,.40*energy);this.sample("guitar",n+7,t+.025,.28,.23*energy);
+    if(this.style==="highlife"&&!intro&&!outro&&[2,6,10,14].includes(s)){
+      const n=chord[(bar+Math.floor(s/4))%3]+12;
+      this.sample("cleanGuitar",n,t,.34,.34*energy);
+      this.sample("guitar",n+7,t+.025,.28,.20*energy);
     }
-    if(this.style==="gospel"&&[0,8].includes(s)){
-      const chord=bar===2?[57,61,64,69]:[55,59,62,67];
-      chord.forEach(n=>this.sample("piano",n,t,1.05,.20*energy));
-      if(s===8)this.sample("organ",chord[0]-12,t,.9,.19*energy);
-      if(s===0)this.sample("strings",chord[0]-12,t,1.6,.11*energy);
+    if(this.style==="gospel"&&!intro&&!outro&&[0,8].includes(s)){
+      chord.forEach(n=>this.sample("piano",n,t,1.05,.18*energy));
+      if(s===8)this.sample("organ",chord[0]-12,t,.9,.18*energy);
+      if(s===0)this.sample("strings",chord[0]-12,t,1.6,.12*energy);
     }
-    if(this.style==="afrobeats"&&[0,4,8,12].includes(s)){
-      const melody=[62,64,67,65];this.sample("cleanGuitar",melody[(bar+s/4)%4],t,.35,(chorus?.24:.15)*energy);
+    if(this.style==="afrobeats"&&!intro&&!outro&&[0,4,8,12].includes(s)){
+      const melody=chord[(bar+s/4)%3]+12;
+      this.sample("cleanGuitar",melody,t,.35,(chorus?.22:.14)*energy);
     }
-    if(this.style==="amapiano"&&[0,8].includes(s)){
-      const chord=[60,64,67];chord.forEach(n=>this.sample("electricPiano",n+(bar===2?2:0),t,.8,(chorus?.19:.13)*energy));
+    if(this.style==="amapiano"&&!intro&&!outro&&[0,8].includes(s)){
+      chord.forEach(n=>this.sample("electricPiano",n+12,t,.8,(chorus?.17:.12)*energy));
     }
     if(!intro&&!outro&&fill&&[12,13,14,15].includes(s)){
-      this.noise(t,.035,s===15?.11:.065,1900);if(s===15)this.kick(t,.75);
+      if(s===12||s===14)this.tom(t,s===12?52:44,.09*energy);
+      else this.snare(t,.45*energy);
+      if(s===15)this.kick(t,.72*energy);
     }
   }
 }
