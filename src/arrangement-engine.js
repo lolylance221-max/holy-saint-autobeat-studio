@@ -58,6 +58,36 @@ export class GrooveEngine {
     this.timer=setInterval(()=>this.schedule(),25);
   }
   stop(){if(this.timer)clearInterval(this.timer);this.timer=null;if(this.ctx){const c=this.ctx;this.ctx=null;c.close().catch(()=>{})}this.player=null;this.presets={};}
+  async exportMix(blob,options={}) {
+    if(!window.MediaRecorder)throw new Error("Audio export recording is not supported in this browser.");
+    const Decoder=window.AudioContext||window.webkitAudioContext;
+    const decoder=new Decoder();
+    let vocalBuffer;
+    try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
+    finally{await decoder.close();}
+    await this.start(options);
+    const ctx=this.ctx;
+    const capture=ctx.createMediaStreamDestination();
+    this.master.connect(capture);
+    const vocal=ctx.createBufferSource();
+    const vocalGain=ctx.createGain();
+    vocal.buffer=vocalBuffer;
+    vocalGain.gain.value=0.92;
+    vocal.connect(vocalGain);vocalGain.connect(this.master);
+    const mime=["audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+    const recorder=new MediaRecorder(capture.stream,mime?{mimeType:mime}:undefined);
+    return await new Promise((resolve,reject)=>{
+      const chunks=[];
+      let settled=false;
+      const finish=()=>{if(settled)return;settled=true;this.stop();};
+      recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+      recorder.onerror=()=>{finish();reject(new Error("The browser could not record the final mix. Try Chrome on Android."));};
+      recorder.onstop=()=>{const result=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});finish();resolve(result);};
+      vocal.onended=()=>{setTimeout(()=>{if(recorder.state!=="inactive")recorder.stop();},350);};
+      try{recorder.start(250);vocal.start(ctx.currentTime+0.12);}
+      catch(error){finish();reject(error);}
+    });
+  }
   schedule(){
     if(!this.ctx)return;
     const sixteenth=60/this.bpm/4;
