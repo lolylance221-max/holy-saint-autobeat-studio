@@ -36,6 +36,86 @@ function makeImpulse(context, seconds=1.25, decay=2.6) {
   }
   return impulse;
 }
+
+function estimateF0(samples, center, sampleRate) {
+  const minLag=Math.max(2,Math.floor(sampleRate/420));
+  const maxLag=Math.min(Math.floor(sampleRate/75),Math.floor(samples.length/2)-2);
+  const radius=Math.floor(sampleRate*0.018);
+  let bestLag=0,best=-1;
+  for(let lag=minLag;lag<=maxLag;lag++){
+    let cross=0,a=0,b=0;
+    for(let i=-radius;i<radius;i++){
+      const x=samples[center+i]||0,y=samples[center+i+lag]||0;
+      cross+=x*y;a+=x*x;b+=y*y;
+    }
+    const score=cross/Math.sqrt((a*b)||1);
+    if(score>best){best=score;bestLag=lag;}
+  }
+  return best>0.72&&bestLag?sampleRate/bestLag:0;
+}
+function nearestScaleFrequency(frequency,keyRoot,keyMode) {
+  const midi=69+12*Math.log2(frequency/440);
+  const allowed=keyMode==="minor"?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11];
+  let best=midi,distance=Infinity;
+  for(let note=Math.round(midi)-2;note<=Math.round(midi)+2;note++){
+    const pc=((note-(keyRoot||0))%12+12)%12;
+    if(!allowed.includes(pc))continue;
+    const d=Math.abs(note-midi);
+    if(d<distance){distance=d;best=note;}
+  }
+  return 440*Math.pow(2,(best-69)/12);
+}
+// Experimental monophonic PSOLA-style correction for a single lead vocal.
+// Unvoiced sounds are retained; pitch movement is limited to one semitone.
+function tuneBuffer(input,keyRoot=0,keyMode="major") {
+  const rate=input.sampleRate,length=input.length,channels=input.numberOfChannels;
+  const mono=new Float32Array(length);
+  const source=Array.from({length:channels},(_,c)=>input.getChannelData(c));
+  for(let c=0;c<channels;c++)for(let i=0;i<length;i++)mono[i]+=source[c][i]/channels;
+  const hop=Math.max(1,Math.round(rate*0.01));
+  const sums=Array.from({length:channels},()=>new Float32Array(length));
+  const weights=new Float32Array(length);
+  for(let center=Math.round(rate*0.025);center<length-Math.round(rate*0.025);center+=hop){
+    const f0=estimateF0(mono,center,rate);
+    if(!f0)continue;
+    const target=nearestScaleFrequency(f0,keyRoot,keyMode);
+    const limited=Math.max(f0/Math.pow(2,1/12),Math.min(f0*Math.pow(2,1/12),target));
+    const sourcePeriod=rate/f0,targetPeriod=rate/limited;
+    const half=Math.max(8,Math.min(Math.round(sourcePeriod),Math.round(rate*0.012)));
+    const grainRange=Math.ceil(hop/targetPeriod)+2;
+    for(let n=-grainRange;n<=grainRange;n++){
+      const srcCenter=Math.round(center+n*sourcePeriod);
+      const dstCenter=Math.round(center+n*targetPeriod);
+      for(let offset=-half;offset<=half;offset++){
+        const src=srcCenter+offset,dst=dstCenter+offset;
+        if(src<0||src>=length||dst<0||dst>=length)continue;
+        const window=0.5+0.5*Math.cos(Math.PI*offset/(half+1));
+        weights[dst]+=window;
+        for(let c=0;c<channels;c++)sums[c][dst]+=source[c][src]*window;
+      }
+    }
+  }
+  const output=new OfflineAudioContext(channels,length,rate).createBuffer(channels,length,rate);
+  for(let c=0;c<channels;c++){
+    const out=output.getChannelData(c);
+    for(let i=0;i<length;i++)out[i]=weights[i]>0?sums[c][i]/weights[i]:source[c][i];
+  }
+  return output;
+}
+export async function correctVocalPitch(blob,keyRoot=0,keyMode="major") {
+  const decoder=new AudioContext();
+  let input;
+  try { input=await decoder.decodeAudioData(await blob.arrayBuffer()); }
+  finally { await decoder.close(); }
+  const tuned=tuneBuffer(input,keyRoot,keyMode);
+  const offline=new OfflineAudioContext(tuned.numberOfChannels,tuned.length,tuned.sampleRate);
+  const source=offline.createBufferSource();source.buffer=tuned;
+  const highpass=offline.createBiquadFilter();highpass.type="highpass";highpass.frequency.value=75;
+  const compressor=offline.createDynamicsCompressor();compressor.threshold.value=-22;compressor.ratio.value=2.2;
+  source.connect(highpass);highpass.connect(compressor);compressor.connect(offline.destination);source.start(0);
+  return encodeWav(await offline.startRendering());
+}
+
 export async function processVocal(blob) {
   const decoder=new AudioContext();
   let input;
