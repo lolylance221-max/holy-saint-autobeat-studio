@@ -206,7 +206,8 @@ export class GrooveEngine {
   async renderMix(blob,options={}) {
     const Decoder=window.AudioContext||window.webkitAudioContext;
     const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
-    if(!Decoder||!Offline)throw new Error("Offline studio rendering is not supported in this browser. Use the latest Chrome.");
+    const mobileDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+    if(!Decoder||(!mobileDevice&&!Offline))throw new Error("Audio rendering is not supported in this browser. Use the latest Chrome.");
     this.stop();
     let vocalBuffer=options.decodedVocalBuffer||null;
     if(!vocalBuffer){
@@ -214,7 +215,6 @@ export class GrooveEngine {
       try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
       finally{await decoder.close();}
     }
-    const mobileDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
     const sampleRate=mobileDevice?24000:32000; // Faster phone rendering; desktop keeps the higher sample rate.
     const requestedClips=Array.isArray(options.vocalClips)&&options.vocalClips.length?options.vocalClips:[{start:options.clipStart,end:options.clipEnd,offset:options.clipOffset}];
     const vocalClips=requestedClips.map((clip,index)=>{
@@ -235,7 +235,7 @@ export class GrooveEngine {
     if(!Number.isFinite(duration)||duration<=0||duration>600)throw new Error("The vocal must be between 1 second and 10 minutes long.");
     if(mobileDevice){
       options.onProgress?.("Preparing phone-friendly live render…");
-      const captured=await this.exportMix(blob,{...options,decodedVocalBuffer:vocalBuffer,durationSeconds:duration});
+      const captured=await this.exportMix(blob,{...options,decodedVocalBuffer:vocalBuffer,decodedAudioTracks:audioTrackBuffers,durationSeconds:duration,drumPattern:options.drumPattern});
       options.onProgress?.("Converting phone recording to WAV…");
       const decoder=new Decoder();
       let liveBuffer;
@@ -376,86 +376,114 @@ export class GrooveEngine {
     }
   }
   async exportMix(blob,options={}) {
-    if(!window.MediaRecorder)throw new Error("Audio export recording is not supported in this browser.");
+    if(!window.MediaRecorder)throw new Error("Audio recording export is not supported in this browser. Update Chrome and try again.");
     const Decoder=window.AudioContext||window.webkitAudioContext;
-    // Reuse the AudioBuffer created during vocal analysis. Decoding the same
-    // one-minute take again on mobile wastes memory and CPU before rendering.
+    if(!Decoder)throw new Error("Web Audio is not supported in this browser.");
     let vocalBuffer=options.decodedVocalBuffer;
     if(!vocalBuffer||typeof vocalBuffer.getChannelData!=="function"||!Number.isFinite(vocalBuffer.duration)){
       const decoder=new Decoder();
       try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
-      finally{await decoder.close();}
+      finally{if(decoder.state!=="closed")await decoder.close().catch(()=>{});}
     }
     options.onProgress?.("Building the backing arrangement…");
     await this.start({...options,durationSeconds:options.durationSeconds||vocalBuffer.duration});
     const ctx=this.ctx;
-    // Reset the live scheduler immediately before capture so the backing starts
-    // at the same point as the recorded vocal, not while setup is still running.
+    if(!ctx||ctx.state==="closed")throw new Error("The phone audio engine could not start.");
     if(this.timer)clearInterval(this.timer);
-    this.timer=null;
-    this.nextTime=ctx.currentTime+.12;
+    this.nextTime=ctx.currentTime+.15;
     this.songStartTime=this.nextTime;
     this.step=0;this.harmonyCursor=0;this.onsetCursor=0;
+    // Restart the scheduler after resetting its clock. Without this timer,
+    // the vocal records but no drum, bass, chord or instrument events are played.
+    this.timer=setInterval(()=>this.schedule(),25);
     const capture=ctx.createMediaStreamDestination();
     this.master.connect(capture);
-    const vocalGain=ctx.createGain();
-    vocalGain.gain.value=0.92;
-    vocalGain.connect(this.master);
     const requested=Array.isArray(options.vocalClips)&&options.vocalClips.length?options.vocalClips:[{start:options.clipStart||0,end:options.clipEnd||vocalBuffer.duration,offset:options.clipOffset||0}];
-    const clips=requested.map(clip=>({start:Math.max(0,Math.min(vocalBuffer.duration-.05,Number(clip.start)||0)),end:Math.max(0,Math.min(vocalBuffer.duration,Number(clip.end)||vocalBuffer.duration)),offset:Math.max(0,Math.min(300,Number(clip.offset)||0))})).filter(clip=>clip.end-clip.start>=.05);
+    const clips=requested.map(clip=>{
+      const start=Math.max(0,Math.min(vocalBuffer.duration-.05,Number(clip.start)||0));
+      const end=Math.max(start+.05,Math.min(vocalBuffer.duration,Number(clip.end)||vocalBuffer.duration));
+      return {start,end,offset:Math.max(0,Math.min(300,Number(clip.offset)||0))};
+    }).filter(clip=>clip.end-clip.start>=.05);
     if(!clips.length)throw new Error("Add at least one valid vocal clip before rendering.");
-    const startAt=ctx.currentTime+.12;
-    let ended=0;
-    const sources=clips.map(clip=>{
-      const source=ctx.createBufferSource();
-      source.buffer=vocalBuffer;source.connect(vocalGain);
-      source.onended=()=>{
-        ended++;
-        if(ended===sources.length){
-          options.onProgress?.("Finishing the phone recording…");
-          setTimeout(()=>{if(recorder.state!=="inactive")recorder.stop();},350);
-        }
-      };
-      return {source,clip};
-    });
-    // Duck the accompaniment slightly under strong vocal phrases.
-    if(this.musicBus){
-      const bus=this.musicBus.gain;
-      const sampleRate=vocalBuffer.sampleRate;
-      const frameSize=Math.max(1,Math.round(sampleRate*0.20));
-      const mono=Array.from({length:vocalBuffer.numberOfChannels},(_,i)=>vocalBuffer.getChannelData(i));
-      const envelope=[];
-      for(let offset=0;offset<vocalBuffer.length;offset+=frameSize){
-        const end=Math.min(vocalBuffer.length,offset+frameSize);
-        let energy=0,count=0;
-        for(let channel=0;channel<mono.length;channel++){
-          for(let i=offset;i<end;i++){const value=mono[channel][i];energy+=value*value;count++;}
-        }
-        const rms=Math.sqrt(energy/Math.max(1,count));
-        envelope.push({time:offset/sampleRate,value:rms>0.035?0.43:0.72});
-      }
-      const duckStartAt=ctx.currentTime+0.12;
-      bus.cancelScheduledValues(duckStartAt);
-      bus.setValueAtTime(0.72,duckStartAt);
-      for(const point of envelope)bus.setTargetAtTime(point.value,duckStartAt+point.time,0.045);
+    const startAt=this.songStartTime;
+    const sources=[];
+    let expectedEnd=0;
+    // Route the lead vocal through a light phone-friendly polish chain.
+    const vocalHighpass=ctx.createBiquadFilter();vocalHighpass.type="highpass";vocalHighpass.frequency.value=65;
+    const vocalPresence=ctx.createBiquadFilter();vocalPresence.type="peaking";vocalPresence.frequency.value=3200;vocalPresence.Q.value=.9;vocalPresence.gain.value=.55;
+    const vocalComp=ctx.createDynamicsCompressor();vocalComp.threshold.value=-20;vocalComp.knee.value=12;vocalComp.ratio.value=1.7;vocalComp.attack.value=.012;vocalComp.release.value=.18;
+    const vocalGain=ctx.createGain();vocalGain.gain.value=.92;
+    vocalHighpass.connect(vocalPresence);vocalPresence.connect(vocalComp);vocalComp.connect(vocalGain);vocalGain.connect(this.master);
+    for(const clip of clips){
+      const source=ctx.createBufferSource();source.buffer=vocalBuffer;source.connect(vocalHighpass);
+      const length=clip.end-clip.start;
+      source.start(startAt+clip.offset,clip.start,length);
+      sources.push(source);
+      expectedEnd=Math.max(expectedEnd,clip.offset+length);
     }
-    const mime=["audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t));
-    const recorder=new MediaRecorder(capture.stream,mime?{mimeType:mime}:undefined);
+    // Reuse already-decoded extra tracks; do not decode the same audio again.
+    for(const track of (Array.isArray(options.decodedAudioTracks)?options.decodedAudioTracks:[])){
+      if(!track?.buffer)continue;
+      const source=ctx.createBufferSource();source.buffer=track.buffer;
+      const gain=ctx.createGain();gain.gain.value=Number.isFinite(track.gain)?Math.max(0,Math.min(1.5,track.gain)):1;
+      source.connect(gain);
+      if(typeof ctx.createStereoPanner==="function"){const pan=ctx.createStereoPanner();pan.pan.value=Math.max(-1,Math.min(1,Number(track.pan)||0));gain.connect(pan);pan.connect(this.trackBuses?.audio||this.master);}
+      else gain.connect(this.trackBuses?.audio||this.master);
+      const offset=Math.max(0,Math.min(300,Number(track.offset)||0));
+      source.start(startAt+offset);
+      sources.push(source);
+      expectedEnd=Math.max(expectedEnd,offset+track.buffer.duration);
+    }
+    if(!sources.length)throw new Error("No audio clips were available to render.");
+    // Apply a low-cost vocal ducking envelope to the music bus.
+    if(this.musicBus){
+      const bus=this.musicBus.gain,rate=vocalBuffer.sampleRate;
+      const frameSize=Math.max(1,Math.round(rate*.20));
+      const mono=Array.from({length:vocalBuffer.numberOfChannels},(_,i)=>vocalBuffer.getChannelData(i));
+      for(const clip of clips){
+        for(let offset=Math.floor(clip.start*rate);offset<Math.floor(clip.end*rate);offset+=frameSize){
+          const finish=Math.min(vocalBuffer.length,offset+frameSize);let energy=0,count=0;
+          for(const data of mono)for(let i=offset;i<finish;i++){energy+=data[i]*data[i];count++;}
+          const rms=Math.sqrt(energy/Math.max(1,count));
+          const value=rms>.035?.43:.72;
+          bus.setTargetAtTime(value,startAt+clip.offset+(offset/rate-clip.start),.055);
+        }
+        bus.setTargetAtTime(.72,startAt+clip.offset+(clip.end-clip.start),.12);
+      }
+    }
+    const supported=["audio/webm;codecs=opus","audio/webm","audio/mp4"].find(type=>MediaRecorder.isTypeSupported?.(type));
+    let recorder;
+    try{recorder=new MediaRecorder(capture.stream,supported?{mimeType:supported}:undefined);}
+    catch(error){this.stop();throw new Error("This browser cannot record the live mix. Update Chrome or try a shorter vocal.");}
     return await new Promise((resolve,reject)=>{
       const chunks=[];
-      let settled=false;
-      const finish=()=>{if(settled)return;settled=true;this.stop();};
-      recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
-      recorder.onerror=()=>{finish();reject(new Error("The browser could not record the final mix. Try Chrome on Android."));};
-      recorder.onstop=()=>{const result=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});finish();resolve(result);};
+      let settled=false,watchdog=null;
+      const cleanup=()=>{
+        if(settled)return;settled=true;
+        if(watchdog)clearTimeout(watchdog);
+        capture.stream.getTracks().forEach(track=>track.stop());
+        this.stop();
+      };
+      const fail=message=>{cleanup();reject(message instanceof Error?message:new Error(String(message)));};
+      recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);};
+      recorder.onerror=()=>fail(new Error("The browser stopped recording the final mix. Keep the page open and try a shorter vocal."));
+      recorder.onstop=()=>{
+        const result=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});
+        cleanup();
+        if(!result.size)reject(new Error("The phone created an empty audio recording. Please try again in Chrome."));
+        else resolve(result);
+      };
       try{
-        recorder.start(250);
-        for(const item of sources){
-          const length=item.clip.end-item.clip.start;
-          item.source.start(startAt+item.clip.offset,item.clip.start,length);
-        }
-      }
-      catch(error){finish();reject(error);}
+        recorder.start(500);
+        // Failsafe: never leave the production screen waiting forever if an
+        // Android browser fails to dispatch an AudioBufferSource onended event.
+        watchdog=setTimeout(()=>{
+          if(recorder.state==="recording"){
+            options.onProgress?.("Finishing the phone recording…");
+            recorder.stop();
+          }
+        },Math.ceil((expectedEnd+2.5)*1000));
+      }catch(error){fail(error);}
     });
   }
   schedule(){
