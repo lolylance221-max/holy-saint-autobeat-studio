@@ -59,7 +59,7 @@ processButton.addEventListener("click",async()=>{
     processedDownload.download="holy-saint-processed-vocal.wav";
     processedDownload.hidden=false;
     $("processing-status").textContent="Auto polish complete";
-    $("processing-note").textContent="A processed WAV is ready. Your original take remains unchanged. This first pass applies gentle EQ, compression and room reverb; it does not yet perform pitch correction, timing repair or spectral noise removal.";
+    $("processing-note").textContent="A processed WAV is ready. Your original take remains unchanged. This pass gently reduces low-level room noise and applies EQ, compression and room reverb. It is not advanced noise removal and does not yet perform pitch correction or timing repair.";
   }catch(error){
     $("processing-status").textContent="Processing failed";
     $("processing-note").textContent=error.message||"Try recording again in a supported browser.";
