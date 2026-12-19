@@ -144,6 +144,16 @@ export async function processVocal(blob) {
   output.connect(offline.destination); source.start(0);
   return encodeWav(await offline.startRendering());
 }
+export async function convertAudioBlobToWav(blob) {
+  const Decoder=window.AudioContext||window.webkitAudioContext;
+  if(!Decoder)throw new Error("Audio conversion is not supported in this browser.");
+  const decoder=new Decoder();
+  let decoded;
+  try { decoded=await decoder.decodeAudioData(await blob.arrayBuffer()); }
+  finally { await decoder.close(); }
+  return encodeWav(decoded);
+}
+
 function encodeWav(buffer) {
   const channels=buffer.numberOfChannels, rate=buffer.sampleRate, frames=buffer.length;
   const dataSize=frames*channels*2, array=new ArrayBuffer(44+dataSize), view=new DataView(array);
