@@ -34,7 +34,7 @@ export function createMidiSequencer(canvas,{onChange=()=>{},instrumentSelect=nul
   draw();
   return {
     getNotes:()=>notes.map(n=>({...n})),
-    setNotes:value=>{notes=Array.isArray(value)?value.map(n=>({...n})):[];selected=null;draw();},
+    setNotes:value=>{notes=Array.isArray(value)?value.map(n=>({...n})):[];selected=null;draw();onChange(notes.map(n=>({...n})));},
     clear:()=>{notes=[];selected=null;draw();onChange([]);},
     draw
   };
