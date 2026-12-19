@@ -533,6 +533,34 @@ tuneButton.addEventListener("click",async()=>{
 });
 
 
+const vocalAiButton=$("vocal-ai-process"),vocalAiPlayback=$("vocal-ai-playback"),vocalAiDownload=$("vocal-ai-download");
+let vocalAiUrl=null;
+vocalAiButton?.addEventListener("click",async()=>{
+  if(!recordingBlob){$("vocal-ai-status").textContent="Record a vocal first";return;}
+  if(!/major|minor/i.test($("key-value").textContent)){
+    $("vocal-ai-status").textContent="Analyse the vocal first";
+    $("vocal-ai-note").textContent="A clear estimated song key is needed for note correction. Record or upload a clear solo lead and analyse it again.";
+    return;
+  }
+  const mode=$("vocal-ai-mode").value;
+  vocalAiButton.disabled=true;
+  $("vocal-ai-status").textContent="Tuning and polishing…";
+  $("vocal-ai-note").textContent="Correcting the lead toward the detected key, smoothing phrase levels and applying vocal compression. Longer recordings may take a little while.";
+  try{
+    const tuned=await correctVocalPitch(recordingBlob,lastKeyRoot,lastKeyMode,mode==="tight"?0.96:0.62);
+    const polished=await processVocal(tuned,mode);
+    if(vocalAiUrl)URL.revokeObjectURL(vocalAiUrl);
+    vocalAiUrl=URL.createObjectURL(polished);
+    vocalAiPlayback.src=vocalAiUrl;vocalAiPlayback.hidden=false;
+    vocalAiDownload.href=vocalAiUrl;vocalAiDownload.download="holy-saint-polished-vocal.wav";vocalAiDownload.hidden=false;
+    $("vocal-ai-status").textContent="Polished vocal ready";
+    $("vocal-ai-note").textContent=(mode==="tight"?"Tight":"Natural")+" correction is ready. Listen before using it in the final mix; strong correction can sound artificial on slides, harmonies or expressive vibrato. Your original recording remains unchanged.";
+  }catch(error){
+    $("vocal-ai-status").textContent="Processing failed";
+    $("vocal-ai-note").textContent=error.message||"Could not process this vocal. Try a shorter or clearer recording.";
+  }finally{vocalAiButton.disabled=false;}
+});
+
 const mixButton=$("mix-song-button"),mixPlayback=$("mix-playback"),mixDownload=$("mix-download");
 let mixUrl=null,lastMixBlob=null;
 const mp3Button=$("export-mp3"),mp3Download=$("mp3-download");
