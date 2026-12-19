@@ -72,8 +72,9 @@
 <div class="section-heading"><div><p class="eyebrow">MIDI ARRANGEMENT</p><h2>Piano roll and instrument notes</h2></div><span class="status-dot">16-step sequencer</span></div>
 <p class="hint">Tap the grid to add or remove notes. Choose a sampled instrument, then render the pattern with your vocal and African groove.</p>
 <label class="control-label" for="midi-instrument">Instrument</label><select id="midi-instrument" class="studio-select"><option value="piano">Grand piano</option><option value="electricPiano">Electric piano</option><option value="organ">Organ</option><option value="nylonGuitar">Nylon guitar</option><option value="cleanGuitar">Clean electric guitar</option><option value="strings">Strings</option><option value="flute">Flute</option><option value="sax">Soprano sax</option></select>
-<canvas id="midi-roll" width="900" height="360" aria-label="MIDI piano roll, two octaves"></canvas>
-<div class="clip-actions"><button class="secondary-button" id="midi-clear" type="button">Clear MIDI notes</button><span class="hint" id="midi-note-count">0 notes</span></div>
+<p class="hint">The piano roll now spans four bars. Tap a cell to add or remove a note. Imported MIDI notes are converted into the same four-bar pattern.</p>
+<canvas id="midi-roll" width="1200" height="360" aria-label="Four-bar MIDI piano roll, two octaves"></canvas>
+<div class="clip-actions"><button class="secondary-button" id="midi-clear" type="button">Clear MIDI notes</button><button class="secondary-button" id="midi-export" type="button">Export MIDI file</button><label class="secondary-button import-audio" for="midi-import-file">Import MIDI file</label><span class="hint" id="midi-note-count">0 notes</span></div><input id="midi-import-file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden><p class="hint" id="midi-file-status">MIDI import/export uses standard .mid files. The studio plays up to four bars of MIDI notes.</p>
 </section>
 <section class="analysis-card">
 <div class="section-heading"><div><p class="eyebrow">EFFECTS RACK</p><h2>Mix effects</h2></div><span class="status-dot">Adjustable sends</span></div>
