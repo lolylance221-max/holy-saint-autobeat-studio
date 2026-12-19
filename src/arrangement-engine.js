@@ -554,7 +554,7 @@ export class GrooveEngine {
     const intro=section==="intro",outro=section==="outro";
     const fill=(bar%4===3)&&!intro&&!outro;
     if(s===0&&!outro){
-      const padLevel=vocalBusy?.62:1;
+      const padLevel=vocalBusy ? 0.62 : 1;
       chord.forEach(n=>this.sample("piano",n,t,1.25,(this.style==="gospel"?.19:.105)*energy*padLevel));
       if(!intro&&!vocalBusy)this.sample("electricPiano",chord[1]+12,t+.018,.72,.07*energy);
     }
