@@ -14,7 +14,18 @@ const PRESETS={
   strings:{url:"0480_GeneralUserGS_sf2_file.js",name:"_tone_0480_GeneralUserGS_sf2_file"},
   choir:{url:"0520_GeneralUserGS_sf2_file.js",name:"_tone_0520_GeneralUserGS_sf2_file"},
   sax:{url:"0064_GeneralUserGS_sf2_file.js",name:"_tone_0064_GeneralUserGS_sf2_file"},
-  flute:{url:"0073_GeneralUserGS_sf2_file.js",name:"_tone_0073_GeneralUserGS_sf2_file"}
+  flute:{url:"0073_GeneralUserGS_sf2_file.js",name:"_tone_0073_GeneralUserGS_sf2_file"},
+  violin:{url:"0040_GeneralUserGS_sf2_file.js",name:"_tone_0040_GeneralUserGS_sf2_file"},
+  cello:{url:"0042_GeneralUserGS_sf2_file.js",name:"_tone_0042_GeneralUserGS_sf2_file"},
+  trumpet:{url:"0056_GeneralUserGS_sf2_file.js",name:"_tone_0056_GeneralUserGS_sf2_file"},
+  clarinet:{url:"0071_GeneralUserGS_sf2_file.js",name:"_tone_0071_GeneralUserGS_sf2_file"},
+  oboe:{url:"0068_GeneralUserGS_sf2_file.js",name:"_tone_0068_GeneralUserGS_sf2_file"},
+  churchOrgan:{url:"0019_GeneralUserGS_sf2_file.js",name:"_tone_0019_GeneralUserGS_sf2_file"},
+  accordion:{url:"0021_GeneralUserGS_sf2_file.js",name:"_tone_0021_GeneralUserGS_sf2_file"},
+  vibraphone:{url:"0011_GeneralUserGS_sf2_file.js",name:"_tone_0011_GeneralUserGS_sf2_file"},
+  marimba:{url:"0012_GeneralUserGS_sf2_file.js",name:"_tone_0012_GeneralUserGS_sf2_file"},
+  harmonica:{url:"0022_GeneralUserGS_sf2_file.js",name:"_tone_0022_GeneralUserGS_sf2_file"},
+  synthStrings:{url:"0050_GeneralUserGS_sf2_file.js",name:"_tone_0050_GeneralUserGS_sf2_file"}
 };
 function encodeStudioWav(buffer) {
   const channels=buffer.numberOfChannels,rate=buffer.sampleRate,frames=buffer.length;
@@ -181,7 +192,7 @@ export class GrooveEngine {
     this.musicBus.connect(convolver);convolver.connect(reverbWet);reverbWet.connect(this.master);
     const delay=ctx.createDelay(1);delay.delayTime.value=.26;const feedback=ctx.createGain();feedback.gain.value=.18;
     const delayWet=ctx.createGain();delayWet.gain.value=delayMix;this.musicBus.connect(delay);delay.connect(feedback);feedback.connect(delay);delay.connect(delayWet);delayWet.connect(this.master);
-    if(Number.isFinite(Number(effects.tone))){const tone=ctx.createBiquadFilter();tone.type="highshelf";tone.frequency.value=5200;tone.gain.value=Math.max(-6,Math.min(6,Number(effects.tone)));this.musicBus.disconnect();this.musicBus.connect(tone);tone.connect(this.master);tone.connect(convolver);tone.connect(delay);}
+    const eqLow=ctx.createBiquadFilter();eqLow.type="lowshelf";eqLow.frequency.value=120;eqLow.gain.value=Math.max(-6,Math.min(6,Number(effects.bass)||0));const eqMid=ctx.createBiquadFilter();eqMid.type="peaking";eqMid.frequency.value=1100;eqMid.Q.value=.8;eqMid.gain.value=Math.max(-6,Math.min(6,Number(effects.mid)||0));const eqHigh=ctx.createBiquadFilter();eqHigh.type="highshelf";eqHigh.frequency.value=5200;eqHigh.gain.value=Math.max(-6,Math.min(6,(Number(effects.tone)||0)+(Number(effects.treble)||0)));this.musicBus.connect(eqLow);eqLow.connect(eqMid);eqMid.connect(eqHigh);eqHigh.connect(this.master);eqHigh.connect(convolver);eqHigh.connect(delay);
     this.setupTrackBuses(ctx);
     this.bpm=Math.max(40,Math.min(220,Number(options.bpm)||112));
     this.style=options.style||"afrobeats";
