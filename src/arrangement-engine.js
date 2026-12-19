@@ -165,7 +165,19 @@ export class GrooveEngine {
     this.nextTime=this.ctx.currentTime+.12;this.songStartTime=this.nextTime;
     this.timer=setInterval(()=>this.schedule(),25);
   }
-  stop(){if(this.timer)clearInterval(this.timer);this.timer=null;if(this.ctx){const c=this.ctx;this.ctx=null;c.close().catch(()=>{})}this.player=null;this.presets={};this.musicBus=null;this.trackBuses=null;this.trackPanners={};this.master=null;this.midiNotes=[];}
+  stop(){
+    if(this.timer)clearInterval(this.timer);
+    this.timer=null;
+    if(this.ctx){
+      const c=this.ctx;this.ctx=null;
+      // OfflineAudioContext has no close() method. Only live AudioContext
+      // instances should be closed when moving between stem renders.
+      if(typeof c.close==="function"){
+        try{const closing=c.close();if(closing&&typeof closing.catch==="function")closing.catch(()=>{});}catch(error){}
+      }
+    }
+    this.player=null;this.presets={};this.musicBus=null;this.trackBuses=null;this.trackPanners={};this.master=null;this.midiNotes=[];
+  }
   async renderMix(blob,options={}) {
     const Decoder=window.AudioContext||window.webkitAudioContext;
     const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
