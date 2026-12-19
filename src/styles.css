@@ -40,3 +40,15 @@
 .rack-toolbar{display:flex;gap:8px;margin-top:14px}
 .rack-toolbar button{flex:1}
 @media(max-width:480px){.rack-row{grid-template-columns:64px repeat(16,minmax(19px,1fr));gap:3px;min-width:420px}.rack-step{height:31px}.rack-name{font-size:9px}}
+
+
+/* Simplified one-action recording workflow */
+.studio>.analysis-card:not(.mix-card),.studio>.arrangement-card,.studio>.next-card{display:none!important}
+.record-card .project-session,#playback,#download-link{display:none!important}
+.mix-card #stems-button,.mix-card #stems-download,.mix-card #export-mp3{display:none!important}
+.mix-card{display:block!important;margin-top:18px}
+.mix-card audio{display:block}
+.studio{max-width:680px}
+.record-card .record-actions{align-items:stretch}
+.record-card .record-actions .record-button{min-height:54px}
+.record-card .import-audio{margin-top:12px}
