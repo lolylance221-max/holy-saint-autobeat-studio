@@ -82,6 +82,42 @@ async function loadProject(){
   finally{loadButton.disabled=false;}
 }
 $("save-project").addEventListener("click",saveProject);
+$("export-project").addEventListener("click",async()=>{
+  if(!recordingBlob){$("project-status").textContent="Record or import a vocal before exporting a project backup.";return;}
+  const button=$("export-project");button.disabled=true;$("project-status").textContent="Packaging project backup…";
+  try{
+    const mime=recordingBlob.type||"audio/webm";
+    const ext=mime.includes("mp4")?"m4a":mime.includes("wav")?"wav":mime.includes("ogg")?"ogg":"webm";
+    const audioFile="vocal."+ext;
+    const metadata={version:1,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audioFile,audioType:mime,tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls()};
+    const zip=new JSZip();zip.file("project.json",JSON.stringify(metadata,null,2));zip.file(audioFile,recordingBlob);
+    const backup=await zip.generateAsync({type:"blob",compression:"STORE"});
+    const url=URL.createObjectURL(backup),link=document.createElement("a");
+    link.href=url;link.download=(metadata.name.replace(/[^a-z0-9-_]+/gi,"-").replace(/^-|-$/g,"")||"holy-saint-project")+".zip";
+    document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+    $("project-status").textContent="Project backup exported. Keep the ZIP file somewhere safe; it includes your vocal and mixer settings.";
+  }catch(error){$("project-status").textContent=error.message||"Could not export project backup.";}
+  finally{button.disabled=false;}
+});
+$("import-project").addEventListener("click",()=>$("project-backup-file").click());
+$("project-backup-file").addEventListener("change",async event=>{
+  const file=event.target.files?.[0];if(!file)return;
+  const button=$("import-project");button.disabled=true;$("project-status").textContent="Reading project backup…";
+  try{
+    const zip=await JSZip.loadAsync(file),metaFile=zip.file("project.json");
+    if(!metaFile)throw new Error("This ZIP does not contain a Holy Saint project.json file.");
+    const meta=JSON.parse(await metaFile.async("string"));
+    const audioEntry=zip.file(meta.audioFile||"vocal.webm");
+    if(!audioEntry)throw new Error("The project backup is missing its vocal audio file.");
+    const audio=await audioEntry.async("blob");
+    const project={...meta,audio};
+    await projectDBAction("put",project);
+    $("project-status").textContent="Backup imported. Restoring project…";
+    await loadProject();
+  }catch(error){$("project-status").textContent=error.message||"Could not import this project backup.";}
+  finally{button.disabled=false;event.target.value="";}
+});
+
 $("load-project").addEventListener("click",loadProject);
 
 const mixerDefaults={drums:1,bass:1,keys:1,guitar:1,strings:1,choir:1};
