@@ -28,6 +28,7 @@
 <p class="hint">Choose your preferred African sound. Tempo analysis runs automatically after recording. The groove uses sampled melodic instruments with synthesized drum hits. Instrument files download on first use and are cached by your browser.</p>
 <label class="control-label" for="groove-style">African sound</label><select id="groove-style" class="studio-select"><option value="auto" selected>Auto African groove — choose from tempo</option><option value="afrobeats">Afrobeats — bounce and percussion</option><option value="amapiano">Amapiano — log-drum-inspired bass</option><option value="highlife">Highlife — bright guitar-style rhythm</option><option value="gospel">African Gospel — full worship groove</option></select>
 <label class="control-label" for="groove-tempo">Tempo <strong id="groove-tempo-value">112 BPM</strong></label><input id="groove-tempo" class="tempo-slider" type="range" min="40" max="220" value="112" disabled>
+<label class="control-label" for="harmony-enabled"><input id="harmony-enabled" type="checkbox"> Add experimental soprano, alto and tenor choir harmonies</label><p class="hint">Uses the detected single-note melody to create three sampled choir parts. Results depend on melody and key accuracy; these are choir-instrument harmonies, not separate human singers.</p>
 <div class="groove-actions"><button class="record-button" id="groove-play">▶ Play groove</button><button class="secondary-button" id="groove-stop" disabled>Stop</button></div><button class="secondary-button full-width" id="match-vocal-button">♫ Automatically build around my vocal</button>
 <p class="hint" id="groove-note">Preview a four-on-the-floor-inspired African rhythm. Tempo can be adjusted to match your song.</p>
 </section>
@@ -56,7 +57,7 @@
 <a id="mix-download" class="download-link" hidden>Download mixed song</a>
 <p class="hint" id="mix-note">Record a vocal first. Automatic mastering is a conservative first pass, not a substitute for listening checks or professional mastering.</p>
 </section>
-<section class="next-card"><p class="eyebrow">NEXT IN THE ENGINE ROADMAP</p><h2>Build the arrangement around your performance.</h2><p>The studio estimates your vocal melody and key, then uses a suggested chord progression to shape the accompaniment. Full polyphonic chord recognition, vocal correction, mixing and mastering are still in development.</p></section>
+<section class="next-card"><p class="eyebrow">NEXT IN THE ENGINE ROADMAP</p><h2>Build the arrangement around your performance.</h2><p>The studio estimates your vocal melody and key, then uses a suggested chord progression and optional three-part choir harmony. Full polyphonic chord recognition and studio-grade vocal correction remain in development.</p></section>
 </main>
 <footer>HOLY SAINT AUTOBEAT STUDIO <span>EARLY ENGINE BUILD · 0.3.0</span></footer>
 </div><script type="module" src="/src/main.js"></script>
