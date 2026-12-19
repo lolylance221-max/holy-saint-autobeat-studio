@@ -136,6 +136,12 @@ export async function processVocal(blob) {
   const compressor=offline.createDynamicsCompressor();
   compressor.threshold.value=-22; compressor.knee.value=18; compressor.ratio.value=2.7;
   compressor.attack.value=0.008; compressor.release.value=0.18;
+  // Split-band de-essing: keep the vocal body intact while gently controlling sharp sibilants.
+  const bodyBand=offline.createBiquadFilter();bodyBand.type="lowpass";bodyBand.frequency.value=6200;bodyBand.Q.value=.707;
+  const sibilanceBand=offline.createBiquadFilter();sibilanceBand.type="highpass";sibilanceBand.frequency.value=6200;sibilanceBand.Q.value=.707;
+  const deEsser=offline.createDynamicsCompressor();deEsser.threshold.value=-30;deEsser.knee.value=8;deEsser.ratio.value=3.5;deEsser.attack.value=.002;deEsser.release.value=.075;
+  const sibilanceGain=offline.createGain();sibilanceGain.gain.value=.62;
+  const vocalSum=offline.createGain();
   const dry=offline.createGain(); dry.gain.value=0.88;
   const convolver=offline.createConvolver(); convolver.buffer=makeImpulse(offline);
   const wet=offline.createGain(); wet.gain.value=0.12;
@@ -148,10 +154,12 @@ export async function processVocal(blob) {
   const gainL=offline.createGain(); gainL.gain.value=0.16;
   const gainR=offline.createGain(); gainR.gain.value=0.16;
   source.connect(highpass); highpass.connect(breathControl); breathControl.connect(presence); presence.connect(compressor);
-  compressor.connect(dry); dry.connect(output);
-  compressor.connect(doubleL); doubleL.connect(panL); panL.connect(gainL); gainL.connect(output);
-  compressor.connect(doubleR); doubleR.connect(panR); panR.connect(gainR); gainR.connect(output);
-  compressor.connect(convolver); convolver.connect(wet); wet.connect(output);
+  compressor.connect(bodyBand);bodyBand.connect(vocalSum);
+  compressor.connect(sibilanceBand);sibilanceBand.connect(deEsser);deEsser.connect(sibilanceGain);sibilanceGain.connect(vocalSum);
+  vocalSum.connect(dry); dry.connect(output);
+  vocalSum.connect(doubleL); doubleL.connect(panL); panL.connect(gainL); gainL.connect(output);
+  vocalSum.connect(doubleR); doubleR.connect(panR); panR.connect(gainR); gainR.connect(output);
+  vocalSum.connect(convolver); convolver.connect(wet); wet.connect(output);
   output.connect(offline.destination); source.start(0);
   return encodeWav(await offline.startRendering());
 }
