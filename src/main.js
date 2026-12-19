@@ -493,13 +493,13 @@ mixButton.addEventListener("click",async()=>{
   if(!recordingBlob){$("mix-status").textContent="Record a vocal first";$("mix-note").textContent="Record and analyse your singing before creating the finished mix.";return;}
   if(!hasAnalysis){$("mix-status").textContent="Analysing vocal…";await runAnalysis();}
   mixButton.disabled=true;mp3Button.disabled=true;
-  $("mix-status").textContent="Polishing and mixing…";
-  $("mix-note").textContent="Polishing the vocal, loading instrument samples and rendering the complete song offline to PCM WAV. Keep this page open until rendering finishes.";
+  $("mix-status").textContent="Preparing your song…";
+  $("mix-note").textContent="The studio is analysing the vocal timing, building the backing arrangement and preparing a phone-optimised WAV render. Keep this page open.";
   try{
     // renderMix already applies vocal EQ, compression, loudness matching and ducking.
     // Pass the original take directly to avoid a costly extra offline vocal render.
     const selectedStyle=activeStyle();
-    const result=await grooveEngine.renderMix(recordingBlob,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,decodedVocalBuffer,effects:getEffects(),...getMasterLevels()});
+    const result=await grooveEngine.renderMix(recordingBlob,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,decodedVocalBuffer,effects:getEffects(),...getMasterLevels(),onProgress:stage=>{$("mix-status").textContent=stage;$("mix-note").textContent="Your vocal and backing arrangement are being processed. Please keep this page open.";}});
     $( "mix-status" ).textContent="Offline PCM render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
