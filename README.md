@@ -5,14 +5,14 @@ Holy Saint AutoBeat Studio is a browser-first African music production prototype
 ## Current feature set
 
 - Record a main vocal and record additional microphone takes as separate audio tracks.
-- Import additional audio tracks and position/level them independently.
-- Estimate vocal tempo, pitch centre, key and a coarse monophonic melody contour.
+- Import additional audio tracks, position/level them independently and view their arrangement lanes.
+- Estimate vocal tempo, pitch centre, key and a coarse monophonic melody contour; show basic chord suggestions inferred from the vocal notes.
 - Create, trim, move and split vocal clips on the timeline.
-- Create MIDI notes in a 16-step, two-octave piano roll using sampled GeneralUser GS-derived instrument presets.
+- Create MIDI notes in a four-bar, two-octave piano roll; import and export standard MIDI files using sampled GeneralUser GS-derived instrument presets.
 - Generate Afrobeats, Amapiano, Highlife and African Gospel-inspired accompaniment patterns.
 - Adjust group mixer levels, mute, solo and pan.
 - Apply automatic vocal processing and experimental scale-based pitch correction.
-- Apply adjustable reverb, delay and tone controls to the accompaniment mix.
+- Apply adjustable reverb, delay and low/mid/high EQ controls to the accompaniment mix.
 - Save projects locally in IndexedDB and export/import ZIP backups.
 - Render WAV mixes and separate group stems; encode a 192 kbps MP3.
 - Install the web app as a PWA where supported.
@@ -40,12 +40,12 @@ The workflow creates a debug APK. A signed release APK/AAB still requires a rele
 
 ## Important audio limitations
 
-- Tempo, key and melody analysis are estimates. Melody tracking is monophonic and is not full transcription or chord recognition.
-- The piano roll is a one-bar, 16-step pattern repeated through the arrangement; it is not yet a full multi-pattern MIDI editor or unrestricted piano-roll timeline.
-- Extra audio takes are separate audio tracks, but advanced per-clip fades, automation and comping are not yet provided for those tracks.
+- Tempo, key and melody analysis are estimates. Chord suggestions are derived from a single vocal melody and are not reliable polyphonic chord recognition.
+- The piano roll covers four bars and supports standard MIDI import/export, but it is not yet an unrestricted piano-roll timeline with arbitrary-length patterns, note resizing or full velocity editing.
+- Extra audio tracks have an arrangement overview and independent start/level controls, but full waveform editing, clip splitting, fades, automation and comping are not yet provided for every track.
 - The instrument presets use WebAudioFont and GeneralUser GS-derived sounds. Additional GM patches are available, but this is not a premium studio sample library and the drum kit is still synthesized.
 - Automatic vocal processing and pitch correction are experimental. They can produce artifacts and should always be reviewed.
-- Reverb, delay and tone are basic mix controls, not a complete professional effects rack.
+- Reverb, delay and three-band EQ are basic group-mix controls, not per-channel effect inserts or a complete professional effects rack.
 - The automatic master is a conservative render chain, not a guarantee of commercial loudness or translation.
 - Large projects and repeated stem renders may exceed mobile browser memory. Shorter sessions are safer on phones.
 - Offline startup may work for cached assets, but the first instrument load needs an internet connection.
