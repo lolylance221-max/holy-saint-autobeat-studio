@@ -254,6 +254,27 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/openapi.json") {
     return json(res, 200, openApiDocument(baseUrl));
   }
+  if (req.method === "GET" && url.pathname === "/v1/ace/health") {
+    try {
+      const app = await getAceClient();
+      const hasGeneration = (app.config?.dependencies || []).some(item => item.api_name === "generation_wrapper");
+      return json(res, 200, {
+        ok: true,
+        provider: "ACE-Step 1.5",
+        hfTokenConfigured: Boolean(process.env.HF_TOKEN),
+        spaceConnected: true,
+        generationEndpointAvailable: hasGeneration
+      });
+    } catch (error) {
+      return json(res, 502, {
+        ok: false,
+        provider: "ACE-Step 1.5",
+        hfTokenConfigured: Boolean(process.env.HF_TOKEN),
+        spaceConnected: false,
+        error: error?.message || "Could not connect to ACE-Step."
+      });
+    }
+  }
   // Server-side Gradio proxy: avoids cross-origin model requests from mobile browsers.
   if (req.method === "POST" && url.pathname === "/v1/ace/generate") {
     if ((req.headers.origin || "") !== "https://lolylance221-max.github.io") return json(res, 403, { error: "Origin not allowed." });
