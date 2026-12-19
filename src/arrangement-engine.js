@@ -530,7 +530,8 @@ export class GrooveEngine {
       {degree:3,intervals:[0,4,7,11]},
       {degree:10,intervals:[0,4,7,10]}
     ];
-    const progressionOffset=this.generationSeed%4;\n    const item=(this.keyMode==="minor"?minor:major)[((bar+progressionOffset)%4+4)%4];
+    const progressionOffset=this.generationSeed%4;
+    const item=(this.keyMode==="minor"?minor:major)[((bar+progressionOffset)%4+4)%4];
     const root=48+this.keyRoot+item.degree;
     return item.intervals.map(interval=>root+interval);
   }
