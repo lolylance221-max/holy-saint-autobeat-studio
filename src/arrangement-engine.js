@@ -57,12 +57,12 @@ export class GrooveEngine {
       return input;
     };
     this.trackBuses={
-      drums:make("drums",{gain:this.soloStem==="all"||this.soloStem==="drums"?.9:0,threshold:-18,ratio:3}),
-      bass:make("bass",{gain:this.soloStem==="all"||this.soloStem==="bass"?.86:0,filter:850,threshold:-22,ratio:2.6}),
-      keys:make("keys",{gain:this.soloStem==="all"||this.soloStem==="keys"?.82:0,pan:-.08,threshold:-20,ratio:1.8}),
-      guitar:make("guitar",{gain:this.soloStem==="all"||this.soloStem==="guitar"?.78:0,pan:.16,threshold:-21,ratio:2}),
-      strings:make("strings",{gain:this.soloStem==="all"||this.soloStem==="strings"?.58:0,pan:-.2,threshold:-22,ratio:1.6}),
-      choir:make("choir",{gain:this.soloStem==="all"||this.soloStem==="choir"?.62:0,pan:.08,threshold:-22,ratio:1.7})
+      drums:make("drums",{gain:(this.soloStem==="all"||this.soloStem==="drums") ? .9 : 0,threshold:-18,ratio:3}),
+      bass:make("bass",{gain:(this.soloStem==="all"||this.soloStem==="bass") ? .86 : 0,filter:850,threshold:-22,ratio:2.6}),
+      keys:make("keys",{gain:(this.soloStem==="all"||this.soloStem==="keys") ? .82 : 0,pan:-.08,threshold:-20,ratio:1.8}),
+      guitar:make("guitar",{gain:(this.soloStem==="all"||this.soloStem==="guitar") ? .78 : 0,pan:.16,threshold:-21,ratio:2}),
+      strings:make("strings",{gain:(this.soloStem==="all"||this.soloStem==="strings") ? .58 : 0,pan:-.2,threshold:-22,ratio:1.6}),
+      choir:make("choir",{gain:(this.soloStem==="all"||this.soloStem==="choir") ? .62 : 0,pan:.08,threshold:-22,ratio:1.7})
     };
   }
   trackForInstrument(key){
@@ -367,19 +367,24 @@ export class GrooveEngine {
     const elapsed=t-this.songStartTime;
     const chord=this.chordForBar(bar);
     if(this.harmonyEnabled&&this.melodyEvents.length){
-      while(this.harmonyCursor<this.melodyEvents.length&&this.melodyEvents[this.harmonyCursor].time<elapsed-.065)this.harmonyCursor++;
-      const event=this.melodyEvents[this.harmonyCursor];
-      const gridTolerance=Math.max(.065,Math.min(.12,(60/this.bpm)/8));
-      if(event&&Math.abs(event.time-elapsed)<=gridTolerance){
-        const duration=Math.max(.20,Math.min(.68,(this.melodyEvents[this.harmonyCursor+1]?.time-event.time)||.40));
+      // Vocal pitch samples are not quantised to the beat grid. Schedule every
+      // detected note inside this sixteenth-note window at its real offset.
+      const sixteenth=60/this.bpm/4;
+      while(this.harmonyCursor<this.melodyEvents.length){
+        const event=this.melodyEvents[this.harmonyCursor];
+        if(event.time>=elapsed+sixteenth)break;
+        this.harmonyCursor++;
+        if(event.time<elapsed-.025)continue;
+        const eventTime=t+Math.max(0,event.time-elapsed);
+        const nextEvent=this.melodyEvents[this.harmonyCursor];
+        const duration=Math.max(.16,Math.min(.68,(nextEvent?.time-event.time)||.40));
         const lead=event.midi;
         const soprano=this.nearestChordTone(this.scaleTranspose(lead,2)+12,chord.map(n=>n+12));
         const alto=this.nearestChordTone(this.scaleTranspose(lead,-2),chord);
         const tenor=this.nearestChordTone(this.scaleTranspose(lead,-4),chord.map(n=>n-12));
-        this.sample("choir",Math.max(64,Math.min(88,soprano)),t,duration,.082);
-        this.sample("choir",Math.max(52,Math.min(78,alto)),t,duration,.073);
-        this.sample("choir",Math.max(43,Math.min(69,tenor)),t,duration,.068);
-        this.harmonyCursor++;
+        this.sample("choir",Math.max(64,Math.min(88,soprano)),eventTime,duration,.082);
+        this.sample("choir",Math.max(52,Math.min(78,alto)),eventTime,duration,.073);
+        this.sample("choir",Math.max(43,Math.min(69,tenor)),eventTime,duration,.068);
       }
     }
     while(this.onsetCursor<this.vocalOnsets.length&&this.vocalOnsets[this.onsetCursor]<elapsed-.045)this.onsetCursor++;
