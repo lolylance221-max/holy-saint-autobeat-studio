@@ -18,4 +18,4 @@ groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove
 grooveStop.addEventListener("click",()=>{grooveEngine.stop();groovePlay.disabled=false;grooveStop.disabled=true;$("groove-status").textContent="Preview stopped";$("groove-note").textContent="Choose a style and play again. Previously loaded instrument files may be served from your browser cache."});
 recordButton.addEventListener("click",startRecording);stopButton.addEventListener("click",stopRecording);analyseButton.addEventListener("click",runAnalysis);
 $("connection-status").textContent=navigator.onLine?"ONLINE":"OFFLINE";window.addEventListener("online",()=>$("connection-status").textContent="ONLINE");window.addEventListener("offline",()=>$("connection-status").textContent="OFFLINE");
-if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
+if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+"sw.js").catch(()=>{}));
