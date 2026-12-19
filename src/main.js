@@ -171,6 +171,25 @@ stemsButton.addEventListener("click",async()=>{
   }finally{stemsButton.disabled=false;mixButton.disabled=false;}
 });
 
+
+const audioFile=$("audio-file");
+audioFile.addEventListener("change",()=>{
+  const file=audioFile.files?.[0];if(!file)return;
+  if(file.size>150*1024*1024){$("recording-status").textContent="File too large";$("record-hint").textContent="Please choose an audio file smaller than 150 MB.";audioFile.value="";return;}
+  hasAnalysis=false;lastDurationSeconds=0;lastKeyRoot=0;lastKeyMode="major";lastMelodyMidi=[];lastMelodyEvents=[];lastVocalOnsets=[];grooveTempo.disabled=true;
+  recordingBlob=file;
+  if(playbackUrl)URL.revokeObjectURL(playbackUrl);
+  playbackUrl=URL.createObjectURL(file);playback.src=playbackUrl;playback.hidden=false;
+  const name=file.name||"Imported vocal";
+  $("recording-status").textContent="Imported vocal ready";
+  $("record-hint").textContent=name+" — original file preserved. Analyse it before building your arrangement.";
+  $("length-value").textContent="Loading…";
+  $("download-link").href=playbackUrl;$("download-link").download=name;$("download-link").textContent="Download original vocal";$("download-link").hidden=false;
+  analyseButton.disabled=false;
+  $("recording-status").textContent="Analysing imported vocal…";
+  runAnalysis();
+});
+
 recordButton.addEventListener("click",startRecording);stopButton.addEventListener("click",stopRecording);analyseButton.addEventListener("click",runAnalysis);
 updateConnectionStatus();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+"sw.js").catch(()=>{}));
