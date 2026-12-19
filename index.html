@@ -60,6 +60,28 @@
 <button class="secondary-button full-width" id="mixer-reset">Reset track levels</button>
 </section>
 <section class="analysis-card">
+<div class="section-heading"><div><p class="eyebrow">MULTITRACK RECORDING</p><h2>Additional audio tracks</h2></div><span class="status-dot">Separate takes</span></div>
+<p class="hint">Record another microphone take or import backing vocals, instruments and ad-libs. Each track has its own timeline position and level and is included in the final render and audio stem.</p>
+<div class="record-actions"><button class="record-button" id="record-track-button" type="button">＋ Record extra track</button><button class="secondary-button" id="stop-track-button" type="button" disabled>Stop track</button></div>
+<label class="secondary-button full-width import-audio" for="audio-track-files">Import additional audio tracks</label><input id="audio-track-files" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac" multiple hidden>
+<div id="audio-track-list" class="audio-track-list"></div>
+<p class="hint" id="audio-track-status">Extra tracks are recorded separately from your main vocal. Use headphones to prevent backing audio leaking into a new microphone take.</p>
+</section>
+<section class="analysis-card">
+<div class="section-heading"><div><p class="eyebrow">MIDI ARRANGEMENT</p><h2>Piano roll and instrument notes</h2></div><span class="status-dot">16-step sequencer</span></div>
+<p class="hint">Tap the grid to add or remove notes. Choose a sampled instrument, then render the pattern with your vocal and African groove.</p>
+<label class="control-label" for="midi-instrument">Instrument</label><select id="midi-instrument" class="studio-select"><option value="piano">Grand piano</option><option value="electricPiano">Electric piano</option><option value="organ">Organ</option><option value="nylonGuitar">Nylon guitar</option><option value="cleanGuitar">Clean electric guitar</option><option value="strings">Strings</option><option value="flute">Flute</option><option value="sax">Soprano sax</option></select>
+<canvas id="midi-roll" width="900" height="360" aria-label="MIDI piano roll, two octaves"></canvas>
+<div class="clip-actions"><button class="secondary-button" id="midi-clear" type="button">Clear MIDI notes</button><span class="hint" id="midi-note-count">0 notes</span></div>
+</section>
+<section class="analysis-card">
+<div class="section-heading"><div><p class="eyebrow">EFFECTS RACK</p><h2>Mix effects</h2></div><span class="status-dot">Adjustable sends</span></div>
+<label class="control-label" for="effect-reverb">Room / hall reverb <output id="effect-reverb-value">12%</output></label><input id="effect-reverb" class="tempo-slider" type="range" min="0" max="50" value="12">
+<label class="control-label" for="effect-delay">Stereo delay <output id="effect-delay-value">8%</output></label><input id="effect-delay" class="tempo-slider" type="range" min="0" max="45" value="8">
+<label class="control-label" for="effect-tone">Air / brightness <output id="effect-tone-value">0 dB</output></label><input id="effect-tone" class="tempo-slider" type="range" min="-6" max="6" value="0">
+<p class="hint">These are creative mix sends and a high-shelf tone control. Listen on headphones and speakers; these controls do not replace detailed channel EQ or mastering.</p>
+</section>
+<section class="analysis-card">
 <div class="section-heading"><div><p class="eyebrow">STEP 04</p><h2>Automatic vocal polish</h2></div><span class="status-dot" id="processing-status">Ready</span></div>
 <p class="hint">Create a separate processed WAV with gentle room-noise reduction, wind/plosive control, EQ, compression, subtle room reverb and quiet stereo vocal doubles for a fuller lead. Your original recording is kept safe.</p>
 <button class="record-button full-width" id="process-vocal-button">✨ Automatically polish my vocal</button>
