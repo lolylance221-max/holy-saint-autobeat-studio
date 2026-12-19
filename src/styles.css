@@ -12,3 +12,8 @@
 .timeline-card canvas{display:block;width:100%;height:auto;margin:18px 0 10px;border:1px solid #343b5b;border-radius:12px;background:#101528}.timeline-card input[type=range]{display:block;width:100%;accent-color:#9b8cf7}.timeline-card .control-label{margin-top:18px}
 
 .timeline-card canvas{cursor:crosshair;touch-action:pan-y}
+.clip-list{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.clip-chip{border:1px solid #465078;border-radius:9px;background:#171f38;color:#dce3ff;padding:8px 10px;font:12px system-ui}
+.clip-chip.active{border-color:#9b8cf7;background:#30285c}
+.clip-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.clip-actions button{flex:1;min-width:105px}
