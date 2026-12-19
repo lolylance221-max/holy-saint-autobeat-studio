@@ -92,8 +92,15 @@ export class GrooveEngine {
     g.gain.exponentialRampToValueAtTime(.001,time+duration);
     s.connect(f);f.connect(g);g.connect(this.master);s.start(time);
   }
-  chordForBar(bar){\n    const degrees=this.keyMode==="minor"?[0,7,8,3]:[0,7,9,5];\n    const root=this.keyRoot+degrees[bar%4];\n    const third=this.keyMode==="minor"?3:4;\n    return [root+48,root+48+third,root+55,root+60];\n  }\n  playStep(s,t,bar){
-    const fill=bar===3;\n    if(s===0){const chord=this.chordForBar(bar);chord.forEach(n=>this.sample("piano",n,t,1.25,this.style==="gospel"?.25:.13));}
+  chordForBar(bar){
+    const degrees=this.keyMode==="minor"?[0,7,8,3]:[0,7,9,5];
+    const root=this.keyRoot+degrees[bar%4];
+    const third=this.keyMode==="minor"?3:4;
+    return [root+48,root+48+third,root+55,root+60];
+  }
+  playStep(s,t,bar){
+    const fill=bar===3;
+    if(s===0){const chord=this.chordForBar(bar);chord.forEach(n=>this.sample("piano",n,t,1.25,this.style==="gospel"?.25:.13));}
     const patterns={
       afrobeats:[[0,6,10,14],[0,7,10,13],[0,5,8,11,14],[0,6,9,12,15]],
       amapiano:[[0,7,10,14],[0,6,11,14],[0,5,9,12,15],[0,7,10,13]],
