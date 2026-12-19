@@ -357,6 +357,18 @@ $("project-backup-file").addEventListener("change",async event=>{
 $("load-project").addEventListener("click",loadProject);
 
 const mixerDefaults={drums:1,bass:1,keys:1,guitar:1,strings:1,choir:1,audio:1};
+function getMasterLevels(){
+  const vocal=Number($("vocal-master-level")?.value??100)/100;
+  const beat=Number($("beat-master-level")?.value??100)/100;
+  return {vocalLevel:Math.max(0,Math.min(1.5,vocal)),beatLevel:Math.max(0,Math.min(1.5,beat))};
+}
+function syncMasterBalance(){
+  if($("vocal-master-value"))$("vocal-master-value").textContent=$("vocal-master-level").value+"%";
+  if($("beat-master-value"))$("beat-master-value").textContent=$("beat-master-level").value+"%";
+}
+$("vocal-master-level")?.addEventListener("input",syncMasterBalance);
+$("beat-master-level")?.addEventListener("input",syncMasterBalance);
+syncMasterBalance();
 function getTrackLevels(){return Object.fromEntries(Object.keys(mixerDefaults).map(name=>[name,Math.max(0,Math.min(1.5,(Number($(name+"-level")?.value)||0)/100))]));}
 function getTrackControls(){return Object.fromEntries(Object.keys(mixerDefaults).map(name=>[name,{mute:!!document.querySelector('[data-mute="'+name+'"]')?.classList.contains("active"),solo:!!document.querySelector('[data-solo="'+name+'"]')?.classList.contains("active"),pan:(Number(document.querySelector('[data-pan="'+name+'"]')?.value)||0)/100}]));}
 function syncMixerLabels(){for(const name of Object.keys(mixerDefaults)){const slider=$(name+"-level"),out=$(name+"-level-value");if(slider&&out)out.textContent=slider.value+"%";}}
@@ -486,7 +498,7 @@ mixButton.addEventListener("click",async()=>{
   try{
     const polished=await processVocal(recordingBlob);
     const selectedStyle=activeStyle();
-    const result=await grooveEngine.renderMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),drumPattern:getDrumPattern(),audioTracks,effects:getEffects()});
+    const result=await grooveEngine.renderMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),drumPattern:getDrumPattern(),audioTracks,effects:getEffects(),...getMasterLevels()});
     $( "mix-status" ).textContent="Offline PCM render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
@@ -499,7 +511,7 @@ mixButton.addEventListener("click",async()=>{
     mixDownload.hidden=false;
     $("mix-status").textContent="Your mix is ready";
     $("mix-note").textContent=extension==="wav"
-      ?"Your processed vocal and "+styleLabel(selectedStyle)+" accompaniment were rendered together offline as 16-bit PCM WAV, with bus ducking, EQ, compression, peak control and -1 dBFS peak normalisation. This is an improved automatic mix engine, but still needs listening checks and a professional mastering pass before commercial release."
+      ?"Your vocal was loudness-adjusted, the backing level was set from your controls, and the beat was automatically ducked under stronger vocal phrases. EQ, compression and peak control were applied. Listen back and adjust the vocal/beat sliders if needed; this is a starting mix, not guaranteed studio mastering."
       :"Your mastered WAV is ready. Listen back carefully before release.";
   }catch(error){
     grooveEngine.stop();
