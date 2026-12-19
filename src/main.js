@@ -624,9 +624,10 @@ stemsButton.addEventListener("click",async()=>{
 
 
 const audioFile=$("audio-file");
-audioFile.addEventListener("change",()=>{
-  const file=audioFile.files?.[0];if(!file)return;
-  if(file.size>150*1024*1024){$("recording-status").textContent="File too large";$("record-hint").textContent="Please choose an audio file smaller than 150 MB.";audioFile.value="";return;}
+function loadAudioFile(file){
+  if(!file)return;
+  if(file.size>150*1024*1024){$("recording-status").textContent="File too large";$("record-hint").textContent="Please choose an audio file smaller than 150 MB." ;return;}
+  analysisPromise=null;
   hasAnalysis=false;lastDurationSeconds=0;clipStart=0;clipEnd=0;clipOffset=0;vocalClips=[];selectedClipId=null;audioTracks=[];renderAudioTrackList();syncTimeline();lastKeyRoot=0;lastKeyMode="major";lastMelodyMidi=[];lastMelodyEvents=[];lastVocalOnsets=[];grooveTempo.disabled=false;
   recordingBlob=file;
   if(playbackUrl)URL.revokeObjectURL(playbackUrl);
@@ -638,9 +639,36 @@ audioFile.addEventListener("change",()=>{
   $("download-link").href=playbackUrl;$("download-link").download=name;$("download-link").textContent="Download original vocal";$("download-link").hidden=false;
   analyseButton.disabled=false;
   $("recording-status").textContent="Analysing imported vocal…";
-  runAnalysis().then(complete=>{if(complete&&hasAnalysis){$("mix-status").textContent="Vocal ready — tap Create my finished song";$("mix-note").textContent="Vocal analysis is complete. Tap Create my finished song to start production.";}});
-});
+  runAnalysis().then(complete=>{if(complete&&hasAnalysis){$("mix-status").textContent="Vocal ready — tap Create my finished song";$("mix-note").textContent="Vocal analysis is complete. Tap Create my finished song to start production."; }});
+}
+audioFile.addEventListener("change",()=>loadAudioFile(audioFile.files?.[0]));
 
+async function importVocalFromChatGPT(){
+  const params=new URLSearchParams(location.search);
+  const bridge=params.get("bridge"),job=params.get("job"),token=params.get("token");
+  if(!bridge&&!job&&!token)return;
+  try{
+    if(!bridge||!job||!token)throw new Error("The ChatGPT import link is incomplete. Send your vocal to Holy Saint Producer again.");
+    const api=new URL(bridge);
+    if(api.protocol!=="https:"||!api.hostname.endsWith(".onrender.com"))throw new Error("This is not a recognised Holy Saint bridge link.");
+    $("recording-status").textContent="Receiving your ChatGPT vocal…";
+    $("record-hint").textContent="Downloading your private vocal transfer. Please keep this page open.";
+    const response=await fetch(api.origin+"/v1/jobs/"+encodeURIComponent(job)+"/file?token="+encodeURIComponent(token),{cache:"no-store"});
+    if(!response.ok){let detail="The vocal transfer could not be found.";try{detail=(await response.json()).error||detail;}catch{}throw new Error(detail);}
+    const blob=await response.blob();
+    if(!blob.size)throw new Error("The imported vocal file is empty.");
+    const disposition=response.headers.get("content-disposition")||"";
+    const filename=disposition.match(/filename="([^"]+)"/i)?.[1]||"holy-saint-chatgpt-vocal.webm";
+    const file=new File([blob],filename,{type:blob.type||"audio/webm"});
+    loadAudioFile(file);
+    history.replaceState(null,"",location.pathname+location.hash);
+    $("record-hint").textContent="Your ChatGPT vocal has been imported. Analysis is starting automatically.";
+  }catch(error){
+    $("recording-status").textContent="ChatGPT import failed";
+    $("record-hint").textContent=error.message||"Could not import the vocal. Send it to Holy Saint Producer again.";
+  }
+}
+window.addEventListener("load",importVocalFromChatGPT);
 recordButton.addEventListener("click",startRecording);stopButton.addEventListener("click",stopRecording);analyseButton.addEventListener("click",runAnalysis);
 updateConnectionStatus();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+"sw.js").catch(()=>{}));
