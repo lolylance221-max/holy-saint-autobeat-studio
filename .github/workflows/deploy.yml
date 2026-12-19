@@ -26,6 +26,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Check bridge server syntax
+        run: node --check server/index.js
       - name: Build app
         run: npm run build
       - name: Upload Pages artifact
