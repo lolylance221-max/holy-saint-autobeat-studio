@@ -126,7 +126,8 @@ export class GrooveEngine {
     const mud=ctx.createBiquadFilter();mud.type="peaking";mud.frequency.value=280;mud.Q.value=.8;mud.gain.value=-.8;
     const air=ctx.createBiquadFilter();air.type="highshelf";air.frequency.value=10500;air.gain.value=.45;
     const glue=ctx.createDynamicsCompressor();glue.threshold.value=-18;glue.knee.value=14;glue.ratio.value=1.8;glue.attack.value=.018;glue.release.value=.22;
-    const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-2.5;limiter.knee.value=0;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.12;
+    const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=this.soloStem==="all"?-2.5:0;limiter.knee.value=0;limiter.ratio.value=this.soloStem==="all"?12:1;limiter.attack.value=.003;limiter.release.value=.12;
+    if(this.soloStem!=="all"){glue.threshold.value=0;glue.ratio.value=1;}
     this.master.connect(highpass);highpass.connect(lowShelf);lowShelf.connect(mud);mud.connect(air);air.connect(glue);glue.connect(limiter);limiter.connect(ctx.destination);
     this.musicBus=ctx.createGain();this.musicBus.gain.value=.78;this.musicBus.connect(this.master);this.soloStem=options.soloStem||"all";this.setupTrackBuses(ctx);
     this.bpm=Math.max(40,Math.min(220,Number(options.bpm)||112));
