@@ -1,5 +1,6 @@
 import http from "node:http";
 import { randomBytes, randomUUID, createHash, timingSafeEqual } from "node:crypto";
+import { Client } from "@gradio/client";
 
 const PORT = Number(process.env.PORT || 10000);
 const STUDIO_URL = process.env.STUDIO_URL || "https://lolylance221-max.github.io/holy-saint-autobeat-studio/";
@@ -7,6 +8,11 @@ const API_TOKEN = process.env.STUDIO_API_TOKEN || "";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const JOB_TTL_MS = 30 * 60 * 1000;
 const jobs = new Map();
+let aceStepClientPromise = null;
+async function getAceStepClient() {
+  if (!aceStepClientPromise) aceStepClientPromise = Client.connect(process.env.ACESTEP_SPACE_ID || "ACE-Music/Ace-Step-v1.5").catch(error => { aceStepClientPromise = null; throw error; });
+  return aceStepClientPromise;
+}
 const allowedOrigins = new Set([
   "https://lolylance221-max.github.io",
   ...(process.env.EXTRA_ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean)
@@ -175,27 +181,14 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === "GET" && url.pathname === "/v1/model-info") {
     try {
-      const modelBase = process.env.ACESTEP_SPACE_URL || "https://ace-music-ace-step-v1-5.hf.space";
-      const response = await fetch(modelBase + "/config", { signal: AbortSignal.timeout(20000) });
-      if (!response.ok) return json(res, 502, { error: "The public ACE-Step Space did not return its Gradio configuration.", upstreamStatus: response.status });
-      const config = await response.json();
-      const components = new Map((config.components || []).map(item => [item.id, item]));
-      const endpoints = (config.dependencies || []).filter(dep => dep.api_name).map(dep => ({
-        api_name: dep.api_name,
-        inputs: (dep.inputs || []).map(id => {
-          const c = components.get(id);
-          return { id, type: c?.type || "unknown", label: c?.props?.label || c?.props?.name || "", component: c?.component || "" };
-        }),
-        outputs: (dep.outputs || []).map(id => {
-          const c = components.get(id);
-          return { id, type: c?.type || "unknown", label: c?.props?.label || c?.props?.name || "", component: c?.component || "" };
-        })
-      }));
-      return json(res, 200, { ok: true, model: "ACE-Step 1.5", space: modelBase, version: config.version || null, endpoints });
+      const client = await getAceStepClient();
+      const api = await client.view_api();
+      return json(res, 200, { ok: true, model: "ACE-Step 1.5", space: process.env.ACESTEP_SPACE_ID || "ACE-Music/Ace-Step-v1.5", api });
     } catch (error) {
-      return json(res, 502, { error: "Could not inspect the ACE-Step Space API.", detail: error.message });
+      return json(res, 502, { error: "Could not connect to the public ACE-Step Gradio API.", detail: error.message });
     }
   }
+
   if (req.method === "GET" && url.pathname === "/openapi.json") {
     return json(res, 200, openApiDocument(baseUrl));
   }
