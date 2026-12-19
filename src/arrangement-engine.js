@@ -255,9 +255,11 @@ export class GrooveEngine {
             for(let i=offset;i<end;i++){energy+=data[i]*data[i];count++;}
           }
           const rms=Math.sqrt(energy/Math.max(1,count));
-          const duck=Math.max(.34,Math.min(.60,.60-Math.max(0,Math.min(1,(rms-.008)/.045))*.26));\n          this.musicBus.gain.setTargetAtTime(duck*beatLevel,this.songStartTime+clip.offset+(offset/sampleRate-clip.start),rms>.018?.035:.11);
+          const duck=Math.max(.34,Math.min(.60,.60-Math.max(0,Math.min(1,(rms-.008)/.045))*.26));
+          this.musicBus.gain.setTargetAtTime(duck*beatLevel,this.songStartTime+clip.offset+(offset/sampleRate-clip.start),rms>.018?.035:.11);
         }
-        this.musicBus.gain.setTargetAtTime(.60*beatLevel,when+clipDuration,.12);\n        vocal.start(when,clip.start,clipDuration);
+        this.musicBus.gain.setTargetAtTime(.60*beatLevel,when+clipDuration,.12);
+        vocal.start(when,clip.start,clipDuration);
       }
       const sixteenth=60/this.bpm/4,totalSteps=Math.ceil(duration/sixteenth);
       for(let step=0;step<totalSteps;step++){
