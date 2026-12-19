@@ -556,8 +556,8 @@ mixButton.addEventListener("click",async()=>{
     // renderMix already applies vocal EQ, compression, loudness matching and ducking.
     // Pass the original take directly to avoid a costly extra offline vocal render.
     const selectedStyle=activeStyle();
-    const result=await grooveEngine.renderMix(recordingBlob,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,decodedVocalBuffer,effects:getEffects(),...getMasterLevels(),onProgress:stage=>{$("mix-status").textContent=stage;$("mix-note").textContent="Your vocal and backing arrangement are being processed. Please keep this page open.";}});
-    $( "mix-status" ).textContent="Offline PCM render complete…";
+    const result=await grooveEngine.renderMix(recordingBlob,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),drumPattern:getDrumPattern(),audioTracks,decodedVocalBuffer,effects:getEffects(),...getMasterLevels(),onProgress:stage=>{$("mix-status").textContent=stage;$("mix-note").textContent="Your vocal and backing arrangement are being processed. Please keep this page open.";}});
+    $( "mix-status" ).textContent="Audio render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
     lastMixBlob=result;mp3Button.disabled=false;mp3Download.hidden=true;
