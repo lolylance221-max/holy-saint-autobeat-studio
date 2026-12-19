@@ -183,7 +183,8 @@ const server = http.createServer(async (req, res) => {
       const refs = body.openaiFileIdRefs;
       if (!Array.isArray(refs) || refs.length !== 1) return json(res, 400, { error: "Attach exactly one vocal audio file and try again." });
       const ref = refs[0];
-      const downloadLink = ref && (ref.download_link || ref.download_url);\n      if (!ref || typeof ref !== "object" || typeof downloadLink !== "string") {
+      const downloadLink = ref && (ref.download_link || ref.download_url);
+      if (!ref || typeof ref !== "object" || typeof downloadLink !== "string") {
         return json(res, 400, { error: "ChatGPT did not provide a downloadable audio attachment. Attach the recording directly to your message." });
       }
       const mime = String(ref.mime_type || "").toLowerCase();
