@@ -332,7 +332,7 @@ matchButton.addEventListener("click",async()=>{
   }finally{matchButton.disabled=false;}
 });
 
-groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,effects:getEffects(),midiNotes:midiSequencer.getNotes(),audioTracks,effects:getEffects()});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
+groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes()});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
 grooveStop.addEventListener("click",()=>{grooveEngine.stop();playback.pause();groovePlay.disabled=false;grooveStop.disabled=true;$("groove-status").textContent="Preview stopped";$("groove-note").textContent="Choose a style and play again. Previously loaded instrument files may be served from your browser cache."});
 
 const processButton=$("process-vocal-button"),processedPlayback=$("processed-playback"),processedDownload=$("processed-download");
@@ -387,7 +387,33 @@ tuneButton.addEventListener("click",async()=>{
 
 
 const mixButton=$("mix-song-button"),mixPlayback=$("mix-playback"),mixDownload=$("mix-download");
-let mixUrl=null;
+let mixUrl=null,lastMixBlob=null;
+const mp3Button=$("export-mp3"),mp3Download=$("mp3-download");
+async function encodeMp3(wavBlob){
+  const module=await import("lamejs"),encoderApi=module.default||module;
+  const Decoder=window.AudioContext||window.webkitAudioContext,decoder=new Decoder();
+  let buffer;try{buffer=await decoder.decodeAudioData(await wavBlob.arrayBuffer());}finally{await decoder.close();}
+  const channels=Math.min(2,buffer.numberOfChannels),encoder=new encoderApi.Mp3Encoder(channels,buffer.sampleRate,192),chunks=[];
+  const left=buffer.getChannelData(0),right=channels>1?buffer.getChannelData(1):null,frame=1152;
+  for(let offset=0;offset<buffer.length;offset+=frame){
+    const size=Math.min(frame,buffer.length-offset),l=new Int16Array(size),r=right?new Int16Array(size):null;
+    for(let i=0;i<size;i++){l[i]=Math.max(-32768,Math.min(32767,left[offset+i]*32767));if(r)r[i]=Math.max(-32768,Math.min(32767,right[offset+i]*32767));}
+    const encoded=r?encoder.encodeBuffer(l,r):encoder.encodeBuffer(l);if(encoded.length)chunks.push(encoded);
+  }
+  const tail=encoder.flush();if(tail.length)chunks.push(tail);
+  return new Blob(chunks,{type:"audio/mpeg"});
+}
+mp3Button.addEventListener("click",async()=>{
+  if(!lastMixBlob)return;
+  mp3Button.disabled=true;$("mix-status").textContent="Encoding MP3…";
+  try{
+    const mp3=await encodeMp3(lastMixBlob),url=URL.createObjectURL(mp3);
+    if(mp3Download.href)URL.revokeObjectURL(mp3Download.href);
+    mp3Download.href=url;mp3Download.download="holy-saint-mixed-song.mp3";mp3Download.hidden=false;
+    $("mix-status").textContent="MP3 export ready";
+  }catch(error){$("mix-status").textContent="MP3 export failed";$("mix-note").textContent=error.message||"Could not encode MP3 on this device.";}
+  finally{mp3Button.disabled=false;}
+});
 mixButton.addEventListener("click",async()=>{
   if(!recordingBlob){$("mix-status").textContent="Record a vocal first";$("mix-note").textContent="Record and analyse your singing before creating the finished mix.";return;}
   if(!hasAnalysis){$("mix-status").textContent="Analysing vocal…";await runAnalysis();}
@@ -397,10 +423,11 @@ mixButton.addEventListener("click",async()=>{
   try{
     const polished=await processVocal(recordingBlob);
     const selectedStyle=activeStyle();
-    const result=await grooveEngine.renderMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList()});
+    const result=await grooveEngine.renderMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,effects:getEffects()});
     $( "mix-status" ).textContent="Offline PCM render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
+    lastMixBlob=result;mp3Button.disabled=false;mp3Download.hidden=true;
     mixUrl=URL.createObjectURL(result);
     mixPlayback.src=mixUrl;mixPlayback.hidden=false;
     mixDownload.href=mixUrl;
