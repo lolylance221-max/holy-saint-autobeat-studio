@@ -49,7 +49,7 @@ async function saveProject(){
   if(!recordingBlob){$("project-status").textContent="Record or import a vocal before saving a project.";return;}
   const saveButton=$("save-project");saveButton.disabled=true;$("project-status").textContent="Saving project on this device…";
   try{
-    const project={version:1,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels()};
+    const project={version:1,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),trackControls:getTrackControls()};
     await projectDBAction("put",project);
     $("project-status").textContent="Project saved on this device. You can close the page and load it again later in this browser.";
   }catch(error){$("project-status").textContent=(error.message||"Could not save project.")+" Check available device storage.";}
@@ -67,7 +67,11 @@ async function loadProject(){
     grooveTempo.value=project.tempo||112;lastTempo=Number(grooveTempo.value)||112;grooveTempo.disabled=false;$("groove-tempo-value").textContent=lastTempo+" BPM";
     grooveStyle.value=project.style||"auto";$("harmony-enabled").checked=!!project.harmony;
     for(const [name,level] of Object.entries(project.trackLevels||{})){const slider=$(name+"-level");if(slider)slider.value=Math.round(Math.max(0,Math.min(1.5,Number(level)||0))*100);}
-    syncMixerLabels();grooveEngine.setTrackLevels(getTrackLevels());
+    for(const [name,control] of Object.entries(project.trackControls||{})){
+      const pan=document.querySelector('[data-pan="'+name+'"]');if(pan)pan.value=Math.round((control.pan||0)*100);
+      for(const type of ["mute","solo"]){const button=document.querySelector('[data-'+type+'="'+name+'"]');if(button){button.classList.toggle("active",!!control[type]);button.setAttribute("aria-pressed",control[type]?"true":"false");}}
+    }
+    syncMixerLabels();grooveEngine.setTrackLevels(getTrackLevels());grooveEngine.setTrackControls(getTrackControls());
     $("recording-status").textContent="Saved project loaded";$("record-hint").textContent="Loaded: "+(project.name||"My Holy Saint Project");
     $("download-link").href=playbackUrl;$("download-link").download="holy-saint-project-vocal";$("download-link").hidden=false;
     analyseButton.disabled=false;hasAnalysis=false;
@@ -82,9 +86,13 @@ $("load-project").addEventListener("click",loadProject);
 
 const mixerDefaults={drums:1,bass:1,keys:1,guitar:1,strings:1,choir:1};
 function getTrackLevels(){return Object.fromEntries(Object.keys(mixerDefaults).map(name=>[name,Math.max(0,Math.min(1.5,(Number($(name+"-level")?.value)||0)/100))]));}
+function getTrackControls(){return Object.fromEntries(Object.keys(mixerDefaults).map(name=>[name,{mute:!!document.querySelector('[data-mute="'+name+'"]')?.classList.contains("active"),solo:!!document.querySelector('[data-solo="'+name+'"]')?.classList.contains("active"),pan:(Number(document.querySelector('[data-pan="'+name+'"]')?.value)||0)/100}]));}
 function syncMixerLabels(){for(const name of Object.keys(mixerDefaults)){const slider=$(name+"-level"),out=$(name+"-level-value");if(slider&&out)out.textContent=slider.value+"%";}}
-document.querySelectorAll(".mixer-fader").forEach(slider=>slider.addEventListener("input",()=>{syncMixerLabels();grooveEngine.setTrackLevels(getTrackLevels());}));
-$("mixer-reset").addEventListener("click",()=>{for(const name of Object.keys(mixerDefaults)){const slider=$(name+"-level");if(slider)slider.value=100;}syncMixerLabels();grooveEngine.setTrackLevels(getTrackLevels());});
+function applyMixer(){syncMixerLabels();grooveEngine.setTrackLevels(getTrackLevels());grooveEngine.setTrackControls(getTrackControls());}
+document.querySelectorAll(".mixer-fader").forEach(slider=>slider.addEventListener("input",applyMixer));
+document.querySelectorAll("[data-mute],[data-solo]").forEach(button=>button.addEventListener("click",()=>{button.classList.toggle("active");button.setAttribute("aria-pressed",button.classList.contains("active")?"true":"false");applyMixer();}));
+document.querySelectorAll("[data-pan]").forEach(slider=>slider.addEventListener("input",applyMixer));
+$("mixer-reset").addEventListener("click",()=>{for(const name of Object.keys(mixerDefaults)){const slider=$(name+"-level"),pan=document.querySelector('[data-pan="'+name+'"]');if(slider)slider.value=100;if(pan)pan.value=0;for(const type of ["mute","solo"]){const button=document.querySelector('[data-'+type+'="'+name+'"]');button?.classList.remove("active");button?.setAttribute("aria-pressed","false");}}applyMixer();});
 syncMixerLabels();
 
 const groovePlay=$("groove-play"),grooveStop=$("groove-stop"),grooveTempo=$("groove-tempo"),grooveStyle=$("groove-style");
