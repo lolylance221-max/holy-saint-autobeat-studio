@@ -514,6 +514,9 @@ export class GrooveEngine {
 
   playStep(s,t,bar){
     const elapsed=t-this.songStartTime;
+    // Keep melodic accompaniment out of the lead singer's way. The analysis
+    // events are mapped to the arrangement timeline during export and preview.
+    const vocalBusy=this.melodyEvents.some(event=>event.time>=elapsed-.07&&event.time<=elapsed+.24);
     const chord=this.chordForBar(bar);
     for(const note of this.midiNotes||[]){
       if(note.step!==s||(Number.isFinite(note.bar)&&note.bar!==bar%4))continue;
@@ -551,14 +554,15 @@ export class GrooveEngine {
     const intro=section==="intro",outro=section==="outro";
     const fill=(bar%4===3)&&!intro&&!outro;
     if(s===0&&!outro){
-      chord.forEach(n=>this.sample("piano",n,t,1.25,(this.style==="gospel"?.19:.105)*energy));
-      if(!intro)this.sample("electricPiano",chord[1]+12,t+.018,.72,.07*energy);
+      const padLevel=vocalBusy?.62:1;
+      chord.forEach(n=>this.sample("piano",n,t,1.25,(this.style==="gospel"?.19:.105)*energy*padLevel));
+      if(!intro&&!vocalBusy)this.sample("electricPiano",chord[1]+12,t+.018,.72,.07*energy);
     }
     if(s===8&&!intro&&!outro&&this.style!=="highlife"){
-      chord.slice(0,3).forEach(n=>this.sample("electricPiano",n+12,t,.58,(chorus?.10:.06)*energy));
+      if(!vocalBusy)chord.slice(0,3).forEach(n=>this.sample("electricPiano",n+12,t,.58,(chorus?.10:.06)*energy));
     }
     // Sparse call-and-response follows the detected vocal contour in the actual key.
-    if(this.melodyNotes.length&&[2,6,10,14].includes(s)){
+    if(!vocalBusy&&this.melodyNotes.length&&[2,6,10,14].includes(s)){
       const phraseIndex=(bar*4+[2,6,10,14].indexOf(s))%this.melodyNotes.length;
       const sungNote=this.melodyNotes[phraseIndex];
       const responseNote=Math.max(48,Math.min(88,sungNote+12));
@@ -591,7 +595,7 @@ export class GrooveEngine {
       const offsets=[7,5,10,7];
       this.sample("synthBass",bassMidi+offsets[bar%4]+(s===11?5:0),t,.30,.56*energy);
     }
-    if(this.style==="highlife"&&!intro&&!outro&&[2,6,10,14].includes(s)){
+    if(this.style==="highlife"&&!intro&&!outro&&!vocalBusy&&[2,6,10,14].includes(s)){
       const n=chord[(bar+Math.floor(s/4))%3]+12;
       this.sample("cleanGuitar",n,t,.34,.34*energy);
       this.sample("guitar",n+7,t+.025,.28,.20*energy);
@@ -601,7 +605,7 @@ export class GrooveEngine {
       if(s===8)this.sample("organ",chord[0]-12,t,.9,.18*energy);
       if(s===0)this.sample("strings",chord[0]-12,t,1.6,.12*energy);
     }
-    if(this.style==="afrobeats"&&!intro&&!outro&&[0,4,8,12].includes(s)){
+    if(this.style==="afrobeats"&&!intro&&!outro&&!vocalBusy&&[0,4,8,12].includes(s)){
       const melody=chord[(bar+s/4)%3]+12;
       this.sample("cleanGuitar",melody,t,.35,(chorus?.22:.14)*energy);
     }
