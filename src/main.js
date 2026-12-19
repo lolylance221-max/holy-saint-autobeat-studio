@@ -1,7 +1,7 @@
 import "./styles.css";
 import { analyseAudio } from "./audio-analysis.js";
 import { GrooveEngine } from "./arrangement-engine.js";
-import { processVocal } from "./vocal-processing.js";
+import { processVocal, correctVocalPitch } from "./vocal-processing.js";
 const $ = id => document.getElementById(id);
 let recorder,stream,chunks=[],audioContext,analyser,meterFrame,timerFrame,startedAt,recordingBlob,playbackUrl,lastTempo=112,hasAnalysis=false,lastKeyRoot=0,lastKeyMode="major";
 const grooveEngine=new GrooveEngine();
@@ -64,6 +64,33 @@ processButton.addEventListener("click",async()=>{
     $("processing-status").textContent="Processing failed";
     $("processing-note").textContent=error.message||"Try recording again in a supported browser.";
   }finally{processButton.disabled=false;}
+});
+
+
+const tuneButton=$("tune-vocal-button"),tunedPlayback=$("tuned-playback"),tunedDownload=$("tuned-download");
+let tunedUrl=null;
+tuneButton.addEventListener("click",async()=>{
+  if(!recordingBlob){$("tuning-status").textContent="Record a vocal first";return;}
+  if(!/major|minor/i.test($("key-value").textContent)){
+    $("tuning-status").textContent="Analyse the vocal first";
+    $("tuning-note").textContent="A clear estimated key is needed before scale-based tuning can run. Record a clear solo vocal and reanalyse.";
+    return;
+  }
+  tuneButton.disabled=true;
+  $("tuning-status").textContent="Tuning vocal…";
+  $("tuning-note").textContent="Applying gentle scale-based correction to clear, voiced notes. This experimental process may take a little time.";
+  try{
+    const result=await correctVocalPitch(recordingBlob,lastKeyRoot,lastKeyMode);
+    if(tunedUrl)URL.revokeObjectURL(tunedUrl);
+    tunedUrl=URL.createObjectURL(result);
+    tunedPlayback.src=tunedUrl;tunedPlayback.hidden=false;
+    tunedDownload.href=tunedUrl;tunedDownload.download="holy-saint-tuned-vocal.wav";tunedDownload.hidden=false;
+    $("tuning-status").textContent="Pitch correction ready";
+    $("tuning-note").textContent="A separate tuned WAV is ready. Your original take is unchanged. This experimental monophonic tuner uses the estimated key and limits correction to about one semitone; review the result because it may create artifacts on vibrato, harmonies or noisy recordings.";
+  }catch(error){
+    $("tuning-status").textContent="Tuning failed";
+    $("tuning-note").textContent=error.message||"Try a clear, single-voice recording in a supported browser.";
+  }finally{tuneButton.disabled=false;}
 });
 
 recordButton.addEventListener("click",startRecording);stopButton.addEventListener("click",stopRecording);analyseButton.addEventListener("click",runAnalysis);
