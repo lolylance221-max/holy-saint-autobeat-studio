@@ -279,7 +279,7 @@ async function saveProject(){
   if(!recordingBlob){$("project-status").textContent="Record or import a vocal before saving a project.";return;}
   const saveButton=$("save-project");saveButton.disabled=true;$("project-status").textContent="Saving project on this device…";
   try{
-    const project={version:3,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset,vocalClips:exportClipList(),selectedClipId,audioTracks,midiNotes:midiSequencer.getNotes(),effects:getEffects()};
+    const project={version:4,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset,vocalClips:exportClipList(),selectedClipId,audioTracks,midiNotes:midiSequencer.getNotes(),drumPattern:getDrumPattern(),effects:getEffects()};
     await projectDBAction("put",project);
     $("project-status").textContent="Project saved on this device. You can close the page and load it again later in this browser.";
   }catch(error){$("project-status").textContent=(error.message||"Could not save project.")+" Check available device storage.";}
@@ -294,7 +294,7 @@ async function loadProject(){
     if(playbackUrl)URL.revokeObjectURL(playbackUrl);
     playbackUrl=URL.createObjectURL(recordingBlob);playback.src=playbackUrl;playback.hidden=false;
     audioTracks=Array.isArray(project.audioTracks)?project.audioTracks:[];renderAudioTrackList();
-    midiSequencer.setNotes(project.midiNotes||[]);
+    midiSequencer.setNotes(project.midiNotes||[]);if(project.drumPattern&&typeof project.drumPattern==="object"){drumPattern=Object.fromEntries(rackRows.map(name=>[name,Array.isArray(project.drumPattern[name])?project.drumPattern[name].filter(n=>Number.isInteger(n)&&n>=0&&n<16):[]]));renderChannelRack();}
     for(const [id,value] of Object.entries(project.effects||{})){const el=$(id==="reverb"?"effect-reverb":id==="delay"?"effect-delay":id==="tone"?"effect-tone":"");if(el)el.value=id==="tone"?value:Math.round(value*100);}syncEffectLabels();
     $("project-name").value=project.name||"My Holy Saint Project";
     grooveTempo.value=project.tempo||112;lastTempo=Number(grooveTempo.value)||112;grooveTempo.disabled=false;$("groove-tempo-value").textContent=lastTempo+" BPM";
