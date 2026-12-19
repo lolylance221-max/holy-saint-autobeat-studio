@@ -161,8 +161,10 @@ export async function analyseAudio(blob) {
     const pitchSamples = new Float32Array(Math.ceil(samples.length / pitchStride));
     for (let i = 0, j = 0; i < samples.length; i += pitchStride, j++) pitchSamples[j] = samples[i];
     const pitchRate = buffer.sampleRate / pitchStride;
-    const frameSize = 768;
-    const hopSize = Math.floor(pitchRate * 0.24);
+    // A slightly shorter, more widely spaced pitch pass reduces the YIN
+    // workload on mobile while retaining enough samples for ordinary vocals.
+    const frameSize = 512;
+    const hopSize = Math.floor(pitchRate * 0.32);
     const pitches = [];
     const melodyMidi = [];
     const melodyEvents = [];
