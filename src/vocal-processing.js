@@ -128,9 +128,11 @@ export async function processVocal(blob) {
   const offline=new OfflineAudioContext(2,input.length,input.sampleRate);
   const source=offline.createBufferSource(); source.buffer=input;
   const highpass=offline.createBiquadFilter();
-  highpass.type="highpass"; highpass.frequency.value=78; highpass.Q.value=0.707;
+  highpass.type="highpass"; highpass.frequency.value=100; highpass.Q.value=0.707;
+  const breathControl=offline.createBiquadFilter();
+  breathControl.type="highshelf"; breathControl.frequency.value=7600; breathControl.gain.value=-1.2;
   const presence=offline.createBiquadFilter();
-  presence.type="peaking"; presence.frequency.value=3200; presence.Q.value=0.85; presence.gain.value=1.6;
+  presence.type="peaking"; presence.frequency.value=3200; presence.Q.value=0.85; presence.gain.value=1.2;
   const compressor=offline.createDynamicsCompressor();
   compressor.threshold.value=-22; compressor.knee.value=18; compressor.ratio.value=2.7;
   compressor.attack.value=0.008; compressor.release.value=0.18;
@@ -138,8 +140,17 @@ export async function processVocal(blob) {
   const convolver=offline.createConvolver(); convolver.buffer=makeImpulse(offline);
   const wet=offline.createGain(); wet.gain.value=0.12;
   const output=offline.createGain();
-  source.connect(highpass); highpass.connect(presence); presence.connect(compressor);
+  // Main lead plus two quiet, short-delayed stereo copies for gentle vocal thickening.
+  const doubleL=offline.createDelay(0.05); doubleL.delayTime.value=0.012;
+  const doubleR=offline.createDelay(0.05); doubleR.delayTime.value=0.019;
+  const panL=offline.createStereoPanner(); panL.pan.value=-0.38;
+  const panR=offline.createStereoPanner(); panR.pan.value=0.38;
+  const gainL=offline.createGain(); gainL.gain.value=0.16;
+  const gainR=offline.createGain(); gainR.gain.value=0.16;
+  source.connect(highpass); highpass.connect(breathControl); breathControl.connect(presence); presence.connect(compressor);
   compressor.connect(dry); dry.connect(output);
+  compressor.connect(doubleL); doubleL.connect(panL); panL.connect(gainL); gainL.connect(output);
+  compressor.connect(doubleR); doubleR.connect(panR); panR.connect(gainR); gainR.connect(output);
   compressor.connect(convolver); convolver.connect(wet); wet.connect(output);
   output.connect(offline.destination); source.start(0);
   return encodeWav(await offline.startRendering());
