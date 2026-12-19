@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: holy-saint-autobeat-bridge
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm run start:bridge
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: STUDIO_URL
+        value: "https://lolylance221-max.github.io/holy-saint-autobeat-studio/"
+      - key: STUDIO_API_TOKEN
+        generateValue: true
