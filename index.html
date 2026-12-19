@@ -26,15 +26,13 @@
 <audio id="playback" controls hidden></audio><a id="download-link" class="download-link" hidden download="holy-saint-vocal-take.webm">Download vocal take</a>
 </section>
 <section class="analysis-card generative-ai-card">
-<div class="section-heading"><div><p class="eyebrow">FULL GENERATIVE MUSIC MODEL</p><h2>ACE-Step 1.5 · AI Music Producer</h2></div><span class="status-dot">Free shared GPU</span></div>
-<p class="hint">This opens a real open-source music foundation model, not the studio's pattern generator. In ACE-Step, choose the Vocal2BGM / vocal-to-accompaniment task, upload the same vocal, and describe the sound you want. Try: Nigerian Afro-gospel Amapiano, energetic log drums, warm piano chords, deep controlled bass, bright percussion, strong kick and clap, uplifting gospel atmosphere.</p>
-<a class="record-button full-width generative-model-link" href="https://huggingface.co/spaces/ACE-Music/Ace-Step-v1.5" target="_blank" rel="noopener noreferrer">Open ACE-Step 1.5 · Generate accompaniment ↗</a>
-<div class="generative-embed-wrap"><iframe class="generative-embed" src="https://ace-music-ace-step-v1-5.hf.space/?__theme=dark" title="ACE-Step 1.5 generative music model" loading="lazy" allow="microphone; clipboard-read; clipboard-write" referrerpolicy="no-referrer"></iframe></div>
-<p class="hint">Free shared ZeroGPU access has a daily limit and may queue. The model runs on the cloud, not on your phone. When it finishes, download the instrumental backing track and import it below. This is a real model handoff, but it is not yet an automatic one-click transfer.</p>
-<label class="secondary-button full-width import-audio" for="ai-beat-file">Import AI-generated instrumental into my song</label>
-<input id="ai-beat-file" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac" hidden>
-<audio id="ai-beat-preview" controls hidden></audio>
-<p class="hint" id="ai-beat-status">Your imported AI instrumental will be added as a separate track and included in the studio mix/export.</p>
+<div class="section-heading"><div><p class="eyebrow">FULL GENERATIVE MUSIC MODEL</p><h2>ACE-Step 1.5 · AI Music Producer</h2></div><span class="status-dot" id="generative-status">Ready</span></div>
+<p class="hint">Upload or record your lead vocal above. The studio sends that exact recording to ACE-Step's Vocal2BGM model, then imports the generated backing track into your arrangement automatically. The public free GPU can be queued, sleeping or temporarily unavailable.</p>
+<label class="control-label" for="generative-style">Describe the production you want</label>
+<textarea id="generative-style" class="studio-textarea" rows="4">Nigerian Afro-gospel Amapiano, energetic log drums, warm gospel piano chords, deep melodic bass, strong kick and clap, bright syncopated shakers, uplifting strings and melodic fills. Build a proper instrumental intro before the lead vocal enters. Keep the lead vocal clear; instrumental backing only.</textarea>
+<button class="record-button full-width" id="generate-ai-accompaniment" type="button" disabled>✦ Generate accompaniment around my vocal</button>
+<audio id="ai-generated-preview" controls hidden></audio>
+<p class="hint" id="ai-generation-note">Record or import your vocal first. The studio will send it directly to the model and return the generated backing track here—no separate manual download/import step.</p>
 </section>
 <section class="analysis-card">
 <div class="section-heading"><div><p class="eyebrow">STEP 02</p><h2>Vocal analysis</h2></div><span class="status-dot" id="analysis-status">Waiting for recording</span></div>
