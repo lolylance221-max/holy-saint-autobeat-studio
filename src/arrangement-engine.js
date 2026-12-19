@@ -66,7 +66,8 @@ export class GrooveEngine {
       keys:make("keys",{gain:(this.soloStem==="all"||this.soloStem==="keys") ? .82 : 0,pan:-.08,threshold:-20,ratio:1.8}),
       guitar:make("guitar",{gain:(this.soloStem==="all"||this.soloStem==="guitar") ? .78 : 0,pan:.16,threshold:-21,ratio:2}),
       strings:make("strings",{gain:(this.soloStem==="all"||this.soloStem==="strings") ? .58 : 0,pan:-.2,threshold:-22,ratio:1.6}),
-      choir:make("choir",{gain:(this.soloStem==="all"||this.soloStem==="choir") ? .62 : 0,pan:.08,threshold:-22,ratio:1.7})
+      choir:make("choir",{gain:(this.soloStem==="all"||this.soloStem==="choir") ? .62 : 0,pan:.08,threshold:-22,ratio:1.7}),
+      audio:make("audio",{gain:(this.soloStem==="all"||this.soloStem==="audio") ? .92 : 0,threshold:-18,ratio:2})
     };
   }
   setTrackLevels(levels={}) {
@@ -148,7 +149,15 @@ export class GrooveEngine {
       return {id:String(clip.id||("clip-"+(index+1))),start,end,offset:Math.max(0,Math.min(300,Number(clip.offset)||0))};
     }).filter(clip=>clip.end-clip.start>=.05).sort((x,y)=>x.offset-y.offset);
     if(!vocalClips.length)throw new Error("Add at least one valid vocal clip before rendering.");
-    const duration=Math.max(...vocalClips.map(clip=>clip.offset+clip.end-clip.start)),tailSeconds=2.5;
+    const audioTrackBuffers=[];
+    for(const track of (Array.isArray(options.audioTracks)?options.audioTracks:[]).slice(0,12)){
+      if(!track?.blob)continue;
+      const trackDecoder=new Decoder();let audioBuffer;
+      try{audioBuffer=await trackDecoder.decodeAudioData(await track.blob.arrayBuffer());}
+      finally{await trackDecoder.close();}
+      audioTrackBuffers.push({id:String(track.id||"audio-track"),buffer:audioBuffer,offset:Math.max(0,Math.min(300,Number(track.offset)||0)),gain:Math.max(0,Math.min(1.5,Number(track.gain)||1)),pan:Math.max(-1,Math.min(1,Number(track.pan)||0))});
+    }
+    const duration=Math.max(...vocalClips.map(clip=>clip.offset+clip.end-clip.start),...audioTrackBuffers.map(track=>track.offset+track.buffer.duration)),tailSeconds=2.5;
     if(!Number.isFinite(duration)||duration<=0||duration>600)throw new Error("The vocal must be between 1 second and 10 minutes long.");
     this.ctx=new Offline(2,Math.ceil((duration+tailSeconds)*sampleRate),sampleRate);
     const ctx=this.ctx;
@@ -189,6 +198,14 @@ export class GrooveEngine {
     try{
       await this.loadInstruments(this.style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);
       if(this.harmonyEnabled&&this.melodyEvents.length)await this.loadPreset("choir");
+      for(const track of audioTrackBuffers){
+        const source=ctx.createBufferSource();source.buffer=track.buffer;
+        const gain=ctx.createGain();gain.gain.value=(this.soloStem==="all"||this.soloStem==="audio")?track.gain:0;
+        source.connect(gain);
+        if(typeof ctx.createStereoPanner==="function"){const pan=ctx.createStereoPanner();pan.pan.value=track.pan;gain.connect(pan);pan.connect(this.trackBuses.audio);}
+        else gain.connect(this.trackBuses.audio);
+        source.start(this.songStartTime+track.offset);
+      }
       for(const clip of vocalClips){
         const vocal=ctx.createBufferSource();vocal.buffer=vocalBuffer;
         const vocalHighpass=ctx.createBiquadFilter();vocalHighpass.type="highpass";vocalHighpass.frequency.value=65;
