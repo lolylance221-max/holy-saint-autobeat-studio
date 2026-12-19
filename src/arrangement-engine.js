@@ -111,22 +111,45 @@ export class GrooveEngine {
   }
   async loadPreset(key){
     if(this.presets[key])return this.presets[key];
-    const p=PRESETS[key];if(!p)return null;
-    this.player.loader.startLoad(this.ctx,SOUND_BASE+p.url,p.name);
-    await new Promise((resolve,reject)=>{
-      const timeout=setTimeout(()=>reject(new Error("Instrument sample loading timed out. Please try again.")),25000);
-      this.player.loader.waitLoad(()=>{clearTimeout(timeout);resolve();});
-    });
-    const preset=window[p.name];
-    if(!preset)throw new Error("The instrument sample did not initialise: "+key);
-    this.presets[key]=preset;return preset;
+    const p=PRESETS[key];if(!p||!this.player?.loader)return null;
+    try{
+      this.player.loader.startLoad(this.ctx,SOUND_BASE+p.url,p.name);
+      await Promise.race([
+        new Promise(resolve=>this.player.loader.waitLoad(resolve)),
+        new Promise(resolve=>setTimeout(resolve,12000))
+      ]);
+      const preset=window[p.name];
+      if(preset)this.presets[key]=preset;
+      return preset||null;
+    }catch(error){return null;}
   }
   async loadInstruments(style,extraKeys=[]){
-    await loadScript(PLAYER_URL);
-    if(!window.WebAudioFontPlayer)throw new Error("The sample instrument player did not start.");
-    this.player=new window.WebAudioFontPlayer();
     const keys=style==="highlife"?["piano","electricPiano","guitar","cleanGuitar","bass"]:style==="gospel"?["piano","electricPiano","organ","strings","bass"]:style==="amapiano"?["piano","electricPiano","bass","synthBass"]:["piano","electricPiano","guitar","cleanGuitar","bass"];
-    await Promise.all([...new Set([...keys,...extraKeys])].map(k=>this.loadPreset(k)));
+    const wanted=[...new Set([...keys,...extraKeys])].filter(k=>PRESETS[k]);
+    try{
+      await Promise.race([
+        loadScript(PLAYER_URL),
+        new Promise((_,reject)=>setTimeout(()=>reject(new Error("Sample player connection timed out")),10000))
+      ]);
+      if(!window.WebAudioFontPlayer)throw new Error("Sample player unavailable");
+      this.player=new window.WebAudioFontPlayer();
+      for(const key of wanted){
+        const p=PRESETS[key];
+        try{this.player.loader.startLoad(this.ctx,SOUND_BASE+p.url,p.name);}catch(error){}
+      }
+      await Promise.race([
+        new Promise(resolve=>this.player.loader.waitLoad(resolve)),
+        new Promise(resolve=>setTimeout(resolve,12000))
+      ]);
+      for(const key of wanted){
+        const preset=window[PRESETS[key].name];
+        if(preset)this.presets[key]=preset;
+      }
+    }catch(error){
+      // Continue with the built-in Web Audio synthesizer when remote samples fail.
+      this.player=null;
+      this.presets={};
+    }
   }
   async start({bpm=112,style="afrobeats",keyRoot=0,keyMode="major",melodyNotes=[],melodyEvents=[],midiNotes=[],harmonyEnabled=false,vocalOnsets=[],durationSeconds=0,trackLevels={},trackControls={},drumPattern=null}={}){
     this.stop();
@@ -351,7 +374,32 @@ export class GrooveEngine {
   }
   sample(key,midi,time,duration,volume=.5){
     const preset=this.presets[key];
-    if(preset&&this.player&&this.ctx)this.player.queueWaveTable(this.ctx,this.trackForInstrument(key),preset,time,midi,duration,volume);
+    const destination=this.trackForInstrument(key);
+    if(preset&&this.player&&this.ctx){
+      this.player.queueWaveTable(this.ctx,destination,preset,time,midi,duration,volume);
+      return;
+    }
+    // Local Web Audio fallback keeps the beat playable if remote samples fail.
+    if(!this.ctx||!destination||!Number.isFinite(midi))return;
+    const c=this.ctx,frequency=440*Math.pow(2,(midi-69)/12);
+    const osc=c.createOscillator(),gain=c.createGain(),filter=c.createBiquadFilter();
+    const isBass=key==="bass"||key==="synthBass";
+    const isString=key==="strings"||key==="synthStrings"||key==="violin"||key==="cello";
+    const isGuitar=key==="guitar"||key==="cleanGuitar"||key==="nylonGuitar";
+    osc.type=isBass?"triangle":isGuitar?"sawtooth":isString?"sawtooth":"triangle";
+    osc.frequency.setValueAtTime(frequency,time);
+    filter.type="lowpass";
+    filter.frequency.setValueAtTime(isBass?520:isGuitar?2400:isString?3600:5200,time);
+    const peak=Math.max(.0001,Math.min(.16,volume*(isBass?.105:isGuitar?.045:isString?.035:.065)));
+    const attack=isGuitar?.006:isString?.09:.025;
+    const release=isGuitar?.12:isString?.22:.09;
+    const end=time+Math.max(.06,duration);
+    gain.gain.setValueAtTime(.0001,time);
+    gain.gain.linearRampToValueAtTime(peak,time+attack);
+    gain.gain.setValueAtTime(peak,end);
+    gain.gain.linearRampToValueAtTime(.0001,end+release);
+    osc.connect(filter);filter.connect(gain);gain.connect(destination);
+    osc.start(time);osc.stop(end+release+.02);
   }
   kick(time,power=1){
     const c=this.ctx,o=c.createOscillator(),g=c.createGain();o.type="sine";
