@@ -87,7 +87,7 @@ export class GrooveEngine {
     }
     // Highlife guitar-like offbeat plucks.
     if(this.style==="highlife"&&[2,6,10,14].includes(s)){
-      const roots=[330,349.23,392,440];const f=roots[(bar+s/4)%4];
+      const roots=[330,349.23,392,440];const f=roots[Math.floor(bar+s/4)%4];
       this.tone(f,t,.12,"triangle",.052,2300);this.tone(f*1.19,t+.022,.1,"triangle",.038,2600);
     }
     // Gospel piano-like chord stabs and a lifted response in the fourth bar.
@@ -96,7 +96,7 @@ export class GrooveEngine {
       this.chord(t,shift?[220,277.18,329.63,392]:[196,246.94,293.66,369.99]);
     }
     if(this.style==="afrobeats"&&[0,4,8,12].includes(s)){
-      const melody=[293.66,329.63,392,349.23];this.tone(melody[(bar+s/4)%4],t,.19,"triangle",.034,1700);
+      const melody=[293.66,329.63,392,349.23];this.tone(melody[Math.floor(bar+s/4)%4],t,.19,"triangle",.034,1700);
     }
     // Short drum fills at the end of the four-bar phrase.
     if(fill&&[12,13,14,15].includes(s)){
