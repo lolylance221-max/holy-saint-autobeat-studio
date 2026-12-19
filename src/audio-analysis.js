@@ -160,6 +160,7 @@ export async function analyseAudio(blob) {
     const hopSize = Math.floor(buffer.sampleRate * 0.12);
     const pitches = [];
     const melodyMidi = [];
+    const melodyEvents = [];
     const pitchClasses = new Array(12).fill(0);
 
     for (let start = 0; start + frameSize <= samples.length; start += hopSize) {
@@ -169,6 +170,8 @@ export async function analyseAudio(blob) {
         pitches.push(frequency);
         const midi = Math.round(69 + 12 * Math.log2(frequency / 440));
         melodyMidi.push(midi);
+        const time=Number((start/buffer.sampleRate).toFixed(3));
+        if(!melodyEvents.length || melodyEvents[melodyEvents.length-1].midi!==midi) melodyEvents.push({time,midi});
         pitchClasses[(midi % 12 + 12) % 12] += 1;
       }
     }
@@ -211,6 +214,7 @@ export async function analyseAudio(blob) {
       keyMode: mode,
       keyConfidence,
       melodyNotes: melody,
+      melodyEvents: melodyEvents.slice(0,160),
       vocalOnsets,
       note: "Vocal note tracking and key estimation are approximate. The suggested key is inferred from the notes detected in a single vocal line; it cannot confirm the song's full chords. Tempo is estimated from vocal attacks."
     };
