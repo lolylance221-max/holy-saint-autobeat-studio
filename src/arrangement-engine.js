@@ -155,7 +155,7 @@ export class GrooveEngine {
       const trackDecoder=new Decoder();let audioBuffer;
       try{audioBuffer=await trackDecoder.decodeAudioData(await track.blob.arrayBuffer());}
       finally{await trackDecoder.close();}
-      audioTrackBuffers.push({id:String(track.id||"audio-track"),buffer:audioBuffer,offset:Math.max(0,Math.min(300,Number(track.offset)||0)),gain:Math.max(0,Math.min(1.5,Number(track.gain)||1)),pan:Math.max(-1,Math.min(1,Number(track.pan)||0))});
+      audioTrackBuffers.push({id:String(track.id||"audio-track"),buffer:audioBuffer,offset:Math.max(0,Math.min(300,Number(track.offset)||0)),gain:Number.isFinite(Number(track.gain))?Math.max(0,Math.min(1.5,Number(track.gain))):1,pan:Math.max(-1,Math.min(1,Number(track.pan)||0))});
     }
     const duration=Math.max(...vocalClips.map(clip=>clip.offset+clip.end-clip.start),...audioTrackBuffers.map(track=>track.offset+track.buffer.duration)),tailSeconds=2.5;
     if(!Number.isFinite(duration)||duration<=0||duration>600)throw new Error("The vocal must be between 1 second and 10 minutes long.");
