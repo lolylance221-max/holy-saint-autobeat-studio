@@ -149,21 +149,15 @@ async function generateAIBacking(){
     note.textContent="Sending your vocal through the studio bridge to ACE-Step. Keep this page open.";
     const style=$("generative-style")?.value||"Nigerian Afro-gospel Amapiano instrumental backing with warm piano, energetic log drums, bass and percussion.";
     const prompt=style+" Instrumental accompaniment only; no lead singer, choir or lyrics. Create a complete backing arrangement that follows the source recording's tempo, melody and phrasing as closely as possible.";
-    const form=new FormData();
-    const vocalMime=(recordingBlob.type||"").toLowerCase();
-    const vocalExt=vocalMime.includes("wav")?"wav":vocalMime.includes("mpeg")?"mp3":vocalMime.includes("mp4")||vocalMime.includes("m4a")?"m4a":vocalMime.includes("ogg")?"ogg":vocalMime.includes("flac")?"flac":"webm";
-    form.append("src_audio",recordingBlob,"holy-saint-vocal."+vocalExt);
-    form.append("task_type","cover");
-    form.append("caption",prompt);
-    form.append("instruction","Create an instrumental backing track for the supplied vocal recording. Do not generate or reproduce lead vocals or lyrics. Preserve the musical timing and melodic contour as closely as possible.");
-    form.append("lyrics","[Instrumental]");
-    form.append("bpm",String(Math.max(30,Math.min(300,Math.round(lastTempo||112)))));
-    form.append("audio_duration",String(Math.max(10,Math.min(600,Math.round(lastDurationSeconds||180)))));
-    form.append("audio_format","mp3");
-    form.append("inference_steps","8");
-    form.append("audio_cover_strength","0.65");
+    const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Could not read the vocal recording."));reader.readAsDataURL(recordingBlob);});
+    const audioBase64=dataUrl.split(",")[1]||"";
     status.textContent="Connecting to free music model…";
-    const submitted=await fetch(bridge+"/v1/ace/generate",{method:"POST",body:form,signal:AbortSignal.timeout(240000)});
+    const submitted=await fetch(bridge+"/v1/ace/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      audioBase64,mimeType:recordingBlob.type||"audio/wav",prompt,
+      bpm:Math.max(30,Math.min(300,Math.round(lastTempo||112))),
+      duration:Math.max(10,Math.min(600,Math.round(lastDurationSeconds||180))),
+      key:/^(Unclear|—|N\/A)$/i.test($("key-value")?.textContent||"")?"":$("key-value")?.textContent||""
+    }),signal:AbortSignal.timeout(240000)});
     const submittedText=await submitted.text();
     let job;
     try{job=JSON.parse(submittedText);}catch{throw new Error("Model gateway returned an unreadable response (HTTP "+submitted.status+").");}
@@ -186,10 +180,8 @@ async function generateAIBacking(){
       note.textContent=phase==="queued"?"Your vocal is in the ACE-Step queue"+(eta>0?"; estimated wait "+Math.ceil(eta/60)+" min.":"; waiting for a free GPU."):"ACE-Step is producing your instrumental. Your original vocal remains safe.";
     }
     if(!finished)throw new Error("ACE-Step is still processing after 20 minutes. Try again later; your original vocal is safe.");
-    const audioPath=finished.first_audio_path||finished.audio_path||finished.audio_paths?.[0]||finished.output?.audio;
-    if(!audioPath)throw new Error("ACE-Step finished but did not return an audio file.");
     status.textContent="Downloading generated instrumental…";
-    const audioResponse=await fetch(bridge+"/v1/ace/audio?path="+encodeURIComponent(audioPath),{cache:"no-store",signal:AbortSignal.timeout(120000)});
+    const audioResponse=await fetch(bridge+"/v1/ace/audio?job="+encodeURIComponent(jobId),{cache:"no-store",signal:AbortSignal.timeout(120000)});
     if(!audioResponse.ok)throw new Error("The model generated audio, but the studio could not download it (HTTP "+audioResponse.status+").");
     const generatedBlob=await audioResponse.blob();
     if(!generatedBlob.size)throw new Error("ACE-Step returned an empty audio file.");
