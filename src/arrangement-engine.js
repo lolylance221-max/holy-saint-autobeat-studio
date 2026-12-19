@@ -41,6 +41,30 @@ function encodeStudioWav(buffer) {
   }
   return new Blob([array],{type:"audio/wav"});
 }
+function estimateBeatPhase(onsets,bpm){
+  const period=60/Math.max(40,Math.min(220,Number(bpm)||112));
+  if(!Array.isArray(onsets)||onsets.length<6)return {phase:0,confidence:0};
+  const events=onsets.filter(Number.isFinite).filter(t=>t>=0).slice(0,480);
+  if(events.length<6)return {phase:0,confidence:0};
+  const tolerance=Math.min(.075,period*.085);
+  let bestPhase=0,bestScore=-1;
+  const candidates=Math.max(48,Math.ceil(period/.008));
+  for(let c=0;c<candidates;c++){
+    const phase=c*period/candidates;
+    let score=0,matched=0;
+    for(const time of events){
+      const beatPosition=((time-phase)%period+period)%period;
+      const beatDistance=Math.min(beatPosition,period-beatPosition);
+      const halfDistance=Math.abs(beatPosition-period/2);
+      if(beatDistance<=tolerance){score+=1-beatDistance/tolerance;matched++;}
+      else if(halfDistance<=tolerance){score+=.48*(1-halfDistance/tolerance);matched++;}
+    }
+    const normalized=score/events.length;
+    if(normalized>bestScore){bestScore=normalized;bestPhase=phase;}
+  }
+  const confidence=Math.max(0,Math.min(1,(bestScore-.12)/.58));
+  return confidence>=.18?{phase:bestPhase,confidence}:{phase:0,confidence};
+}
 let playerScriptPromise;
 function loadScript(url){
   if(!playerScriptPromise&&url===PLAYER_URL){
@@ -259,7 +283,7 @@ export class GrooveEngine {
     this.harmonyEnabled=!!options.harmonyEnabled;this.harmonyCursor=0;
     const sourceOnsets=Array.isArray(options.vocalOnsets)?options.vocalOnsets.filter(Number.isFinite):[];
     this.vocalOnsets=sourceOnsets.flatMap(onset=>vocalClips.filter(clip=>onset>=clip.start&&onset<clip.end).map(clip=>clip.offset+onset-clip.start)).sort((x,y)=>x-y).slice(0,480);
-    this.onsetCursor=0;this.songLengthBars=Math.max(1,Math.ceil(duration*this.bpm/240));this.songStartTime=.12;this.melodySourceOffset=0;this.step=0;
+    this.onsetCursor=0;this.beatSync=estimateBeatPhase(this.vocalOnsets,this.bpm);this.beatPhase=this.beatSync.phase;this.songLengthBars=Math.max(1,Math.ceil(duration*this.bpm/240));this.songStartTime=.12;this.melodySourceOffset=0;this.step=0;
     this.midiNotes=Array.isArray(options.midiNotes)?options.midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];this.drumPattern=options.drumPattern&&typeof options.drumPattern==="object"?options.drumPattern:null;
     try{
       await this.loadInstruments(this.style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);
@@ -299,9 +323,13 @@ export class GrooveEngine {
         vocal.start(when,clip.start,clipDuration);
       }
       const sixteenth=60/this.bpm/4,totalSteps=Math.ceil(duration/sixteenth);
+      // Start the generated groove on the phase inferred from the singer's attacks.
+      // The vocal itself remains at its original timeline position.
       for(let step=0;step<totalSteps;step++){
+        const eventTime=this.songStartTime+this.beatPhase+step*sixteenth;
+        if(eventTime>this.songStartTime+duration)break;
         this.step=step;
-        this.playStep(step%16,this.songStartTime+step*sixteenth,Math.floor(step/16));
+        this.playStep(step%16,eventTime,Math.floor(step/16));
       }
       const rendered=await ctx.startRendering();
       let peak=0;
