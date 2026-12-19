@@ -17,6 +17,8 @@ let clipStart=0,clipEnd=0,clipOffset=0,waveformPeaks=null,timelinePlayhead=null;
 let audioTracks=[],extraRecorder=null,extraStream=null,extraChunks=[];
 const midiSequencer=createMidiSequencer($("midi-roll"),{instrumentSelect:$("midi-instrument"),onChange:notes=>{const out=$("midi-note-count");if(out)out.textContent=notes.length+" notes";}});
 $("midi-clear")?.addEventListener("click",()=>midiSequencer.clear());
+$("midi-export")?.addEventListener("click",()=>{try{const url=URL.createObjectURL(midiSequencer.exportMidi()),a=document.createElement("a");a.href=url;a.download="holy-saint-midi-arrangement.mid";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);$("midi-file-status").textContent="MIDI file exported.";}catch(e){$("midi-file-status").textContent=e.message;}});
+$("midi-import-file")?.addEventListener("change",async e=>{const file=e.target.files?.[0];if(!file)return;try{const count=await midiSequencer.importMidi(await file.arrayBuffer());$("midi-file-status").textContent=count+" MIDI notes imported into the four-bar piano roll.";}catch(error){$("midi-file-status").textContent=error.message||"Could not import this MIDI file.";}e.target.value="";});
 const effectIds=["effect-reverb","effect-delay","effect-tone"];
 function getEffects(){return {reverb:Number($("effect-reverb")?.value||0)/100,delay:Number($("effect-delay")?.value||0)/100,tone:Number($("effect-tone")?.value||0)};}
 function syncEffectLabels(){
