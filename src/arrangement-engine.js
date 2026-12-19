@@ -1,8 +1,51 @@
-// Holy Saint AutoBeat Studio — evolving African groove prototype.
-// This version cycles through four-bar patterns with rhythmic variation and fills.
-// Sounds are still synthesized; licensed sampled instruments are a later engine stage.
+// Holy Saint AutoBeat Studio — African groove engine with sample-based instruments.
+// Drum transients remain synthesized; melodic instruments use WebAudioFont sample presets.
+const PLAYER_URL="https://surikov.github.io/webaudiofont/npm/dist/WebAudioFontPlayer.js";
+const SOUND_BASE="https://surikov.github.io/webaudiofontdata/sound/";
+const PRESETS={
+  piano:{url:"0000_GeneralUserGS_sf2_file.js",name:"_tone_0000_GeneralUserGS_sf2_file"},
+  organ:{url:"0160_GeneralUserGS_sf2_file.js",name:"_tone_0160_GeneralUserGS_sf2_file"},
+  guitar:{url:"0240_GeneralUserGS_sf2_file.js",name:"_tone_0240_GeneralUserGS_sf2_file"},
+  bass:{url:"0320_GeneralUserGS_sf2_file.js",name:"_tone_0320_GeneralUserGS_sf2_file"},
+  strings:{url:"0480_GeneralUserGS_sf2_file.js",name:"_tone_0480_GeneralUserGS_sf2_file"}
+};
+let playerScriptPromise;
+function loadScript(url){
+  if(!playerScriptPromise&&url===PLAYER_URL){
+    playerScriptPromise=new Promise((resolve,reject)=>{
+      const s=document.createElement("script");s.src=url;s.async=true;
+      s.onload=resolve;s.onerror=()=>reject(new Error("Could not load the sample instrument player. Check your internet connection."));
+      document.head.appendChild(s);
+    });
+  }
+  if(url===PLAYER_URL)return playerScriptPromise;
+  return new Promise((resolve,reject)=>{
+    const s=document.createElement("script");s.src=url;s.async=true;
+    s.onload=resolve;s.onerror=()=>reject(new Error("Could not load an instrument sample: "+url.split("/").pop()));
+    document.head.appendChild(s);
+  });
+}
 export class GrooveEngine {
-  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.master=null}
+  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.master=null;this.player=null;this.presets={};}
+  async loadPreset(key){
+    if(this.presets[key])return this.presets[key];
+    const p=PRESETS[key];if(!p)return null;
+    this.player.loader.startLoad(this.ctx,SOUND_BASE+p.url,p.name);
+    await new Promise((resolve,reject)=>{
+      const timeout=setTimeout(()=>reject(new Error("Instrument sample loading timed out. Please try again.")),25000);
+      this.player.loader.waitLoad(()=>{clearTimeout(timeout);resolve();});
+    });
+    const preset=window[p.name];
+    if(!preset)throw new Error("The instrument sample did not initialise: "+key);
+    this.presets[key]=preset;return preset;
+  }
+  async loadInstruments(style){
+    await loadScript(PLAYER_URL);
+    if(!window.WebAudioFontPlayer)throw new Error("The sample instrument player did not start.");
+    this.player=new window.WebAudioFontPlayer();
+    const keys=style==="highlife"?["guitar","bass"]:style==="gospel"?["piano","organ","strings","bass"]:style==="amapiano"?["piano","bass"]:["piano","guitar","bass"];
+    await Promise.all(keys.map(k=>this.loadPreset(k)));
+  }
   async start({bpm=112,style="afrobeats"}={}){
     this.stop();
     const Audio=window.AudioContext||window.webkitAudioContext;
@@ -10,9 +53,11 @@ export class GrooveEngine {
     this.ctx=new Audio();await this.ctx.resume();
     this.master=this.ctx.createGain();this.master.gain.value=.72;this.master.connect(this.ctx.destination);
     this.bpm=Math.max(70,Math.min(180,Number(bpm)||112));this.style=style;this.step=0;this.nextTime=this.ctx.currentTime+.08;
+    try{await this.loadInstruments(style);}
+    catch(error){this.player=null;this.presets={};this.stop();throw error;}
     this.timer=setInterval(()=>this.schedule(),25);
   }
-  stop(){if(this.timer)clearInterval(this.timer);this.timer=null;if(this.ctx){const c=this.ctx;this.ctx=null;c.close().catch(()=>{})}}
+  stop(){if(this.timer)clearInterval(this.timer);this.timer=null;if(this.ctx){const c=this.ctx;this.ctx=null;c.close().catch(()=>{})}this.player=null;this.presets={};}
   schedule(){
     if(!this.ctx)return;
     const sixteenth=60/this.bpm/4;
@@ -29,6 +74,10 @@ export class GrooveEngine {
     g.gain.exponentialRampToValueAtTime(.0001,time+duration);
     o.connect(f);f.connect(g);g.connect(this.master);o.start(time);o.stop(time+duration+.03);
   }
+  sample(key,midi,time,duration,volume=.5){
+    const preset=this.presets[key];
+    if(preset&&this.player&&this.ctx)this.player.queueWaveTable(this.ctx,this.master,preset,time,midi,duration,volume);
+  }
   kick(time,power=1){
     const c=this.ctx,o=c.createOscillator(),g=c.createGain();o.type="sine";
     o.frequency.setValueAtTime(125,time);o.frequency.exponentialRampToValueAtTime(42,time+.13);
@@ -43,30 +92,17 @@ export class GrooveEngine {
     g.gain.exponentialRampToValueAtTime(.001,time+duration);
     s.connect(f);f.connect(g);g.connect(this.master);s.start(time);
   }
-  chord(time,notes){
-    notes.forEach((n,i)=>this.tone(n,time,1.35,"triangle",.026,1900));
-  }
   playStep(s,t,bar){
     const fill=bar===3;
     const patterns={
-      afrobeats:[
-        [0,6,10,14],[0,7,10,13],[0,5,8,11,14],[0,6,9,12,15]
-      ],
-      amapiano:[
-        [0,7,10,14],[0,6,11,14],[0,5,9,12,15],[0,7,10,13]
-      ],
-      highlife:[
-        [0,8],[0,6,12],[0,8,14],[0,7,12]
-      ],
-      gospel:[
-        [0,6,8,14],[0,4,8,12],[0,7,8,14],[0,6,10,12,14]
-      ]
+      afrobeats:[[0,6,10,14],[0,7,10,13],[0,5,8,11,14],[0,6,9,12,15]],
+      amapiano:[[0,7,10,14],[0,6,11,14],[0,5,9,12,15],[0,7,10,13]],
+      highlife:[[0,8],[0,6,12],[0,8,14],[0,7,12]],
+      gospel:[[0,6,8,14],[0,4,8,12],[0,7,8,14],[0,6,10,12,14]]
     };
     const kicks=(patterns[this.style]||patterns.afrobeats)[bar%4];
     if(kicks.includes(s))this.kick(t,fill&&s>=12?1.12:1);
-    // Backbeat and hand percussion change subtly from bar to bar.
-    const clapSteps=this.style==="highlife"?[4,12]:this.style==="gospel"?[4,12]:[4,12];
-    if(clapSteps.includes(s))this.noise(t,.105,this.style==="gospel"?.19:.15,1450);
+    if([4,12].includes(s))this.noise(t,.105,this.style==="gospel"?.19:.15,1450);
     if(this.style==="amapiano"||this.style==="afrobeats"){
       if(s%2===0)this.noise(t,.028,bar%2===0?.052:.038,6500);
       if((bar===1||bar===3)&&[3,11,15].includes(s))this.noise(t,.045,.045,5200);
@@ -74,34 +110,32 @@ export class GrooveEngine {
       if(s%4===2)this.noise(t,.04,.035,4800);
       if(this.style==="highlife"&&[3,7,11,15].includes(s))this.noise(t,.025,.025,7200);
     }
-    const bassRoot=this.style==="highlife"?55:this.style==="gospel"?49:49;
-    const bassSteps=this.style==="amapiano"?[0,3,7,10,14]:[0,6,10,14];
-    if(bassSteps.includes(s)){
-      const octave=(s===10||s===14)?1.5:1;
-      this.tone(bassRoot*octave,t,.22,this.style==="highlife"?"triangle":"sawtooth",.095,190);
+    const bassMidi=this.style==="highlife"?33:31;
+    if((this.style==="amapiano"?[0,3,7,10,14]:[0,6,10,14]).includes(s)){
+      const note=bassMidi+((s===10||s===14)?12:0);
+      this.sample("bass",note,t,.42,.58);
     }
-    // Amapiano log-drum-style low accents, with a different answer each bar.
     if(this.style==="amapiano"&&[3,7,11,15].includes(s)){
-      const notes=[82,73.42,92.5,82];const f=notes[bar%4]*(s===11?1.25:1);
-      this.tone(f,t,.2,"sine",.25,230);this.tone(f*1.34,t+.012,.13,"sine",.1,320);
+      const notes=[43,41,46,43];this.sample("bass",notes[bar%4]+(s===11?5:0),t,.3,.8);
     }
-    // Highlife guitar-like offbeat plucks.
     if(this.style==="highlife"&&[2,6,10,14].includes(s)){
-      const roots=[330,349.23,392,440];const f=roots[Math.floor(bar+s/4)%4];
-      this.tone(f,t,.12,"triangle",.052,2300);this.tone(f*1.19,t+.022,.1,"triangle",.038,2600);
+      const roots=[64,65,67,69];const n=roots[Math.floor(bar+s/4)%4];
+      this.sample("guitar",n,t,.34,.48);this.sample("guitar",n+7,t+.025,.28,.3);
     }
-    // Gospel piano-like chord stabs and a lifted response in the fourth bar.
     if(this.style==="gospel"&&[0,8].includes(s)){
-      const shift=bar===2?1:0;
-      this.chord(t,shift?[220,277.18,329.63,392]:[196,246.94,293.66,369.99]);
+      const chord=bar===2?[57,61,64,69]:[55,59,62,67];
+      chord.forEach(n=>this.sample("piano",n,t,1.05,.24));
+      if(s===8)this.sample("organ",chord[0]-12,t,.9,.22);
+      if(s===0)this.sample("strings",chord[0]-12,t,1.6,.12);
     }
     if(this.style==="afrobeats"&&[0,4,8,12].includes(s)){
-      const melody=[293.66,329.63,392,349.23];this.tone(melody[Math.floor(bar+s/4)%4],t,.19,"triangle",.034,1700);
+      const melody=[62,64,67,65];this.sample("guitar",melody[(bar+s/4)%4],t,.35,.22);
     }
-    // Short drum fills at the end of the four-bar phrase.
+    if(this.style==="amapiano"&&[0,8].includes(s)){
+      const chord=[60,64,67];chord.forEach(n=>this.sample("piano",n+(bar===2?2:0),t,.8,.18));
+    }
     if(fill&&[12,13,14,15].includes(s)){
-      this.noise(t,.035,s===15?.11:.065,1900);
-      if(s===15)this.kick(t,.75);
+      this.noise(t,.035,s===15?.11:.065,1900);if(s===15)this.kick(t,.75);
     }
   }
 }
