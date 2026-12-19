@@ -119,7 +119,7 @@ export class GrooveEngine {
     if(!Audio)throw new Error("Web Audio is not supported in this browser.");
     this.ctx=new Audio();await this.ctx.resume();this.trackLevels={...trackLevels};this.trackControls={...trackControls};
     this.master=this.ctx.createGain();this.master.gain.value=.95;this.master.connect(this.ctx.destination);this.musicBus=this.ctx.createGain();this.musicBus.gain.value=.72;this.musicBus.connect(this.master);this.soloStem="all";this.setupTrackBuses(this.ctx);
-    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil(durationSeconds*this.bpm/240)):0;this.step=0;
+    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.melodySourceOffset=0;this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil(durationSeconds*this.bpm/240)):0;this.step=0;
     try{await this.loadInstruments(style);if(this.harmonyEnabled)await this.loadPreset("choir");}
     catch(error){this.player=null;this.presets={};this.stop();throw error;}
     // Start the arrangement clock only after every required sample has loaded.
@@ -138,10 +138,14 @@ export class GrooveEngine {
     try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
     finally{await decoder.close();}
     const sampleRate=Math.max(44100,Math.min(48000,vocalBuffer.sampleRate||44100));
-    const sourceStart=Math.max(0,Math.min(vocalBuffer.duration-0.05,Number(options.clipStart)||0));
-    const sourceEnd=Math.max(sourceStart+0.05,Math.min(vocalBuffer.duration,Number(options.clipEnd)||vocalBuffer.duration));
-    const clipDuration=sourceEnd-sourceStart,clipOffset=Math.max(0,Math.min(30,Number(options.clipOffset)||0));
-    const duration=clipOffset+clipDuration,tailSeconds=2.5;
+    const requestedClips=Array.isArray(options.vocalClips)&&options.vocalClips.length?options.vocalClips:[{start:options.clipStart,end:options.clipEnd,offset:options.clipOffset}];
+    const vocalClips=requestedClips.map((clip,index)=>{
+      const start=Math.max(0,Math.min(vocalBuffer.duration-.05,Number(clip.start)||0));
+      const end=Math.max(start+.05,Math.min(vocalBuffer.duration,Number(clip.end)||vocalBuffer.duration));
+      return {id:String(clip.id||("clip-"+(index+1))),start,end,offset:Math.max(0,Math.min(300,Number(clip.offset)||0))};
+    }).filter(clip=>clip.end-clip.start>=.05).sort((x,y)=>x.offset-y.offset);
+    if(!vocalClips.length)throw new Error("Add at least one valid vocal clip before rendering.");
+    const duration=Math.max(...vocalClips.map(clip=>clip.offset+clip.end-clip.start)),tailSeconds=2.5;
     if(!Number.isFinite(duration)||duration<=0||duration>600)throw new Error("The vocal must be between 1 second and 10 minutes long.");
     this.ctx=new Offline(2,Math.ceil((duration+tailSeconds)*sampleRate),sampleRate);
     const ctx=this.ctx;
@@ -161,35 +165,44 @@ export class GrooveEngine {
     this.keyRoot=((Number(options.keyRoot)||0)%12+12)%12;
     this.keyMode=options.keyMode==="minor"?"minor":"major";
     this.melodyNotes=Array.isArray(options.melodyNotes)?options.melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];
-    this.melodyEvents=Array.isArray(options.melodyEvents)?options.melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];
+    const sourceEvents=Array.isArray(options.melodyEvents)?options.melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96):[];
+    this.melodyEvents=sourceEvents.flatMap(event=>vocalClips.filter(clip=>event.time>=clip.start&&event.time<clip.end).map(clip=>({time:clip.offset+event.time-clip.start,midi:event.midi}))).sort((x,y)=>x.time-y.time).slice(0,480);
     this.harmonyEnabled=!!options.harmonyEnabled;this.harmonyCursor=0;
-    this.vocalOnsets=Array.isArray(options.vocalOnsets)?options.vocalOnsets.filter(n=>Number.isFinite(n)&&n>=sourceStart&&n<sourceEnd).map(n=>n-sourceStart).slice(0,160):[];
-    this.onsetCursor=0;this.songLengthBars=Math.max(1,Math.ceil(clipDuration*this.bpm/240));this.songStartTime=.12+clipOffset;this.step=0;
+    const sourceOnsets=Array.isArray(options.vocalOnsets)?options.vocalOnsets.filter(Number.isFinite):[];
+    this.vocalOnsets=sourceOnsets.flatMap(onset=>vocalClips.filter(clip=>onset>=clip.start&&onset<clip.end).map(clip=>clip.offset+onset-clip.start)).sort((x,y)=>x-y).slice(0,480);
+    this.onsetCursor=0;this.songLengthBars=Math.max(1,Math.ceil(duration*this.bpm/240));this.songStartTime=.12;this.melodySourceOffset=0;this.step=0;
     try{
       await this.loadInstruments(this.style);
       if(this.harmonyEnabled&&this.melodyEvents.length)await this.loadPreset("choir");
-      const vocal=ctx.createBufferSource();vocal.buffer=vocalBuffer;
-      const vocalHighpass=ctx.createBiquadFilter();vocalHighpass.type="highpass";vocalHighpass.frequency.value=65;
-      const vocalPresence=ctx.createBiquadFilter();vocalPresence.type="peaking";vocalPresence.frequency.value=3200;vocalPresence.Q.value=.9;vocalPresence.gain.value=.55;
-      const vocalComp=ctx.createDynamicsCompressor();vocalComp.threshold.value=-20;vocalComp.knee.value=12;vocalComp.ratio.value=1.7;vocalComp.attack.value=.012;vocalComp.release.value=.18;
-      const vocalGain=ctx.createGain();vocalGain.gain.value=(this.soloStem==="all"||this.soloStem==="vocal")?.92:0;
-      vocal.connect(vocalHighpass);vocalHighpass.connect(vocalPresence);vocalPresence.connect(vocalComp);vocalComp.connect(vocalGain);vocalGain.connect(this.master);
-      const frameSize=Math.max(1,Math.round(sampleRate*.02));
-      for(let offset=Math.floor(sourceStart*sampleRate);offset<Math.floor(sourceEnd*sampleRate);offset+=frameSize){
-        const end=Math.min(vocalBuffer.length,offset+frameSize);let energy=0,count=0;
-        for(let channel=0;channel<vocalBuffer.numberOfChannels;channel++){
-          const data=vocalBuffer.getChannelData(channel);
-          for(let i=offset;i<end;i++){energy+=data[i]*data[i];count++;}
+      for(const clip of vocalClips){
+        const vocal=ctx.createBufferSource();vocal.buffer=vocalBuffer;
+        const vocalHighpass=ctx.createBiquadFilter();vocalHighpass.type="highpass";vocalHighpass.frequency.value=65;
+        const vocalPresence=ctx.createBiquadFilter();vocalPresence.type="peaking";vocalPresence.frequency.value=3200;vocalPresence.Q.value=.9;vocalPresence.gain.value=.55;
+        const vocalComp=ctx.createDynamicsCompressor();vocalComp.threshold.value=-20;vocalComp.knee.value=12;vocalComp.ratio.value=1.7;vocalComp.attack.value=.012;vocalComp.release.value=.18;
+        const vocalGain=ctx.createGain();vocalGain.gain.value=(this.soloStem==="all"||this.soloStem==="vocal")?.92:0;
+        vocal.connect(vocalHighpass);vocalHighpass.connect(vocalPresence);vocalPresence.connect(vocalComp);vocalComp.connect(vocalGain);vocalGain.connect(this.master);
+        const clipDuration=clip.end-clip.start,when=this.songStartTime+clip.offset;
+        const fade=Math.min(.012,clipDuration/4);
+        vocalGain.gain.setValueAtTime(0,when);vocalGain.gain.linearRampToValueAtTime((this.soloStem==="all"||this.soloStem==="vocal")?.92:0,when+fade);
+        vocalGain.gain.setValueAtTime((this.soloStem==="all"||this.soloStem==="vocal")?.92:0,when+clipDuration-fade);
+        vocalGain.gain.linearRampToValueAtTime(0,when+clipDuration);
+        const frameSize=Math.max(1,Math.round(sampleRate*.02));
+        for(let offset=Math.floor(clip.start*sampleRate);offset<Math.floor(clip.end*sampleRate);offset+=frameSize){
+          const end=Math.min(vocalBuffer.length,offset+frameSize);let energy=0,count=0;
+          for(let channel=0;channel<vocalBuffer.numberOfChannels;channel++){
+            const data=vocalBuffer.getChannelData(channel);
+            for(let i=offset;i<end;i++){energy+=data[i]*data[i];count++;}
+          }
+          const rms=Math.sqrt(energy/Math.max(1,count));
+          this.musicBus.gain.setTargetAtTime(rms>.035?.48:.78,this.songStartTime+clip.offset+(offset/sampleRate-clip.start),.055);
         }
-        const rms=Math.sqrt(energy/Math.max(1,count));
-        this.musicBus.gain.setTargetAtTime(rms>.035?.48:.78,this.songStartTime+(offset/sampleRate-sourceStart),.055);
+        vocal.start(when,clip.start,clipDuration);
       }
-      const sixteenth=60/this.bpm/4,totalSteps=Math.ceil(clipDuration/sixteenth);
+      const sixteenth=60/this.bpm/4,totalSteps=Math.ceil(duration/sixteenth);
       for(let step=0;step<totalSteps;step++){
         this.step=step;
         this.playStep(step%16,this.songStartTime+step*sixteenth,Math.floor(step/16));
       }
-      vocal.start(this.songStartTime,sourceStart,clipDuration);
       const rendered=await ctx.startRendering();
       let peak=0;
       for(let channel=0;channel<rendered.numberOfChannels;channel++){
@@ -397,10 +410,10 @@ export class GrooveEngine {
       const sixteenth=60/this.bpm/4;
       while(this.harmonyCursor<this.melodyEvents.length){
         const event=this.melodyEvents[this.harmonyCursor];
-        if(event.time-sourceStart>=elapsed+sixteenth)break;
+        if(event.time>=elapsed+sixteenth)break;
         this.harmonyCursor++;
-        if(event.time<sourceStart||event.time-sourceStart<elapsed-.025)continue;
-        const eventTime=t+Math.max(0,event.time-sourceStart-elapsed);
+        if(event.time<elapsed-.025)continue;
+        const eventTime=t+Math.max(0,event.time-elapsed);
         const nextEvent=this.melodyEvents[this.harmonyCursor];
         const duration=Math.max(.16,Math.min(.68,(nextEvent?.time-event.time)||.40));
         const lead=event.midi;
