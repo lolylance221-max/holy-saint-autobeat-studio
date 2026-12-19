@@ -77,7 +77,7 @@ async function saveProject(){
   if(!recordingBlob){$("project-status").textContent="Record or import a vocal before saving a project.";return;}
   const saveButton=$("save-project");saveButton.disabled=true;$("project-status").textContent="Saving project on this device…";
   try{
-    const project={version:1,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls()};
+    const project={version:1,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset};
     await projectDBAction("put",project);
     $("project-status").textContent="Project saved on this device. You can close the page and load it again later in this browser.";
   }catch(error){$("project-status").textContent=(error.message||"Could not save project.")+" Check available device storage.";}
@@ -117,7 +117,7 @@ $("export-project").addEventListener("click",async()=>{
     const mime=recordingBlob.type||"audio/webm";
     const ext=mime.includes("mp4")?"m4a":mime.includes("wav")?"wav":mime.includes("ogg")?"ogg":"webm";
     const audioFile="vocal."+ext;
-    const metadata={version:1,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audioFile,audioType:mime,tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls()};
+    const metadata={version:1,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audioFile,audioType:mime,tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset};
     const zip=new JSZip();zip.file("project.json",JSON.stringify(metadata,null,2));zip.file(audioFile,recordingBlob);
     const backup=await zip.generateAsync({type:"blob",compression:"STORE"});
     const url=URL.createObjectURL(backup),link=document.createElement("a");
@@ -187,7 +187,7 @@ matchButton.addEventListener("click",async()=>{
   }finally{matchButton.disabled=false;}
 });
 
-groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls()});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
+groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
 grooveStop.addEventListener("click",()=>{grooveEngine.stop();playback.pause();groovePlay.disabled=false;grooveStop.disabled=true;$("groove-status").textContent="Preview stopped";$("groove-note").textContent="Choose a style and play again. Previously loaded instrument files may be served from your browser cache."});
 
 const processButton=$("process-vocal-button"),processedPlayback=$("processed-playback"),processedDownload=$("processed-download");
