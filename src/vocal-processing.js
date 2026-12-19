@@ -144,6 +144,53 @@ export async function processVocal(blob) {
   output.connect(offline.destination); source.start(0);
   return encodeWav(await offline.startRendering());
 }
+
+export async function masterMix(blob) {
+  const Decoder=window.AudioContext||window.webkitAudioContext;
+  if(!Decoder)throw new Error("Audio mastering is not supported in this browser.");
+  const decoder=new Decoder();
+  let input;
+  try { input=await decoder.decodeAudioData(await blob.arrayBuffer()); }
+  finally { await decoder.close(); }
+
+  const channels=Math.max(1,Math.min(2,input.numberOfChannels));
+  const offline=new OfflineAudioContext(channels,input.length,input.sampleRate);
+  const source=offline.createBufferSource();source.buffer=input;
+  const highpass=offline.createBiquadFilter();
+  highpass.type="highpass";highpass.frequency.value=28;highpass.Q.value=0.707;
+  const lowShelf=offline.createBiquadFilter();
+  lowShelf.type="lowshelf";lowShelf.frequency.value=120;lowShelf.gain.value=-0.5;
+  const mudCut=offline.createBiquadFilter();
+  mudCut.type="peaking";mudCut.frequency.value=300;mudCut.Q.value=0.8;mudCut.gain.value=-1.0;
+  const air=offline.createBiquadFilter();
+  air.type="highshelf";air.frequency.value=9000;air.gain.value=0.6;
+  const compressor=offline.createDynamicsCompressor();
+  compressor.threshold.value=-16;compressor.knee.value=12;compressor.ratio.value=2.2;
+  compressor.attack.value=0.012;compressor.release.value=0.16;
+  const limiter=offline.createDynamicsCompressor();
+  limiter.threshold.value=-2.0;limiter.knee.value=0;limiter.ratio.value=16;
+  limiter.attack.value=0.003;limiter.release.value=0.12;
+  source.connect(highpass);highpass.connect(lowShelf);lowShelf.connect(mudCut);
+  mudCut.connect(air);air.connect(compressor);compressor.connect(limiter);
+  limiter.connect(offline.destination);source.start(0);
+  const rendered=await offline.startRendering();
+
+  // Conservative peak normalisation to -1 dBFS after dynamics processing.
+  let peak=0;
+  for(let c=0;c<rendered.numberOfChannels;c++){
+    const data=rendered.getChannelData(c);
+    for(let i=0;i<data.length;i++)peak=Math.max(peak,Math.abs(data[i]));
+  }
+  if(peak>0.00001){
+    const gain=Math.min(4,Math.pow(10,-1/20)/peak);
+    for(let c=0;c<rendered.numberOfChannels;c++){
+      const data=rendered.getChannelData(c);
+      for(let i=0;i<data.length;i++)data[i]*=gain;
+    }
+  }
+  return encodeWav(rendered);
+}
+
 export async function convertAudioBlobToWav(blob) {
   const Decoder=window.AudioContext||window.webkitAudioContext;
   if(!Decoder)throw new Error("Audio conversion is not supported in this browser.");
