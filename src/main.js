@@ -124,6 +124,26 @@ function addAudioTrack(blob,name){
   audioTracks.push({id:"audio-"+Date.now()+"-"+audioTracks.length,name:name||("Audio track "+(audioTracks.length+1)),blob,offset:0,gain:1,pan:0});
   renderAudioTrackList();
 }
+$("ai-beat-file")?.addEventListener("change",event=>{
+  const file=event.target.files?.[0];
+  if(!file)return;
+  if(!file.type.startsWith("audio/")&&!/\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(file.name)){
+    $("ai-beat-status").textContent="Please choose an audio instrumental file.";
+    event.target.value="";
+    return;
+  }
+  if(file.size>150*1024*1024){
+    $("ai-beat-status").textContent="This audio file is larger than the 150 MB import limit.";
+    event.target.value="";
+    return;
+  }
+  addAudioTrack(file,"AI-generated accompaniment · "+file.name);
+  const preview=$("ai-beat-preview");
+  if(preview){if(preview.dataset.objectUrl)URL.revokeObjectURL(preview.dataset.objectUrl);const url=URL.createObjectURL(file);preview.dataset.objectUrl=url;preview.src=url;preview.hidden=false;}
+  $("ai-beat-status").textContent="AI accompaniment added to your arrangement. It will be included in the finished mix and audio exports.";
+  event.target.value="";
+});
+
 $("audio-track-files")?.addEventListener("change",event=>{
   for(const file of Array.from(event.target.files||[])){if(file.size<=150*1024*1024)addAudioTrack(file,file.name);}
   event.target.value="";
