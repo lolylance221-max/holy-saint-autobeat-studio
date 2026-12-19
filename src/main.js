@@ -467,8 +467,8 @@ matchButton.addEventListener("click",async()=>{
     grooveEngine.stop();playback.pause();playback.currentTime=0;
     const producer=aiProducerPlan(),selectedStyle=producer.style;
     showProducerPlan(producer);
-    await grooveEngine.start({bpm:producer.bpm,style:selectedStyle,beatMode:true,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,midiNotes:midiSequencer.getNotes(),harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,durationSeconds:lastDurationSeconds,drumPattern:producer.drumPattern,trackLevels:getTrackLevels(),trackControls:getTrackControls()});
-    await playback.play();
+    await grooveEngine.start({bpm:producer.bpm,style:selectedStyle,beatMode:true,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,midiNotes:midiSequencer.getNotes(),harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,durationSeconds:lastDurationSeconds,drumPattern:producer.drumPattern,trackLevels:getTrackLevels(),trackControls:getTrackControls(),decodedVocalBuffer,vocalClips:exportClipList()});
+    playback.pause();playback.currentTime=0;
     grooveStop.disabled=false;
     $("groove-status").textContent="Beat playing with your vocal";
     $("groove-note").textContent="Your vocal is playing with "+styleLabel(selectedStyle)+" at "+grooveTempo.value+" BPM, using the estimated "+$("key-value").textContent+" key for a suggested chord bed. The chord progression is an arrangement guess, not confirmed chord recognition.";
@@ -607,7 +607,7 @@ mixButton.addEventListener("click",async()=>{
     // Pass the original take directly to avoid a costly extra offline vocal render.
     const producer=aiProducerPlan(),selectedStyle=producer.style;
     $("mix-note").textContent="AI Producer selected "+styleLabel(selectedStyle)+", built a locked drum beat and is arranging bass, keys and percussion on the same tempo grid.";
-    const result=await grooveEngine.renderMix(recordingBlob,{bpm:producer.bpm,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),drumPattern:producer.drumPattern,beatMode:true,audioTracks,decodedVocalBuffer,effects:getEffects(),...getMasterLevels(),onProgress:stage=>{$("mix-status").textContent=stage;$("mix-note").textContent="AI Producer is arranging and mixing your vocal. Please keep this page open.";}});
+    const result=await grooveEngine.renderMix(recordingBlob,{bpm:producer.bpm,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),drumPattern:producer.drumPattern,beatMode:true,leadInApplied:false,audioTracks,decodedVocalBuffer,effects:getEffects(),...getMasterLevels(),onProgress:stage=>{$("mix-status").textContent=stage;$("mix-note").textContent="AI Producer is arranging and mixing your vocal. Please keep this page open.";}});
     $( "mix-status" ).textContent="Audio render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
