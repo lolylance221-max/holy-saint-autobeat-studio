@@ -116,7 +116,7 @@ export class GrooveEngine {
       this.player.loader.startLoad(this.ctx,SOUND_BASE+p.url,p.name);
       await Promise.race([
         new Promise(resolve=>this.player.loader.waitLoad(resolve)),
-        new Promise(resolve=>setTimeout(resolve,12000))
+        new Promise(resolve=>setTimeout(resolve,2200))
       ]);
       const preset=window[p.name];
       if(preset)this.presets[key]=preset;
@@ -129,7 +129,7 @@ export class GrooveEngine {
     try{
       await Promise.race([
         loadScript(PLAYER_URL),
-        new Promise((_,reject)=>setTimeout(()=>reject(new Error("Sample player connection timed out")),10000))
+        new Promise((_,reject)=>setTimeout(()=>reject(new Error("Sample player connection timed out")),2200))
       ]);
       if(!window.WebAudioFontPlayer)throw new Error("Sample player unavailable");
       this.player=new window.WebAudioFontPlayer();
@@ -139,7 +139,7 @@ export class GrooveEngine {
       }
       await Promise.race([
         new Promise(resolve=>this.player.loader.waitLoad(resolve)),
-        new Promise(resolve=>setTimeout(resolve,12000))
+        new Promise(resolve=>setTimeout(resolve,2200))
       ]);
       for(const key of wanted){
         const preset=window[PRESETS[key].name];
@@ -187,7 +187,7 @@ export class GrooveEngine {
     let vocalBuffer;
     try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
     finally{await decoder.close();}
-    const sampleRate=Math.max(44100,Math.min(48000,vocalBuffer.sampleRate||44100));
+    const sampleRate=44100; // Standard-rate rendering reduces CPU and memory use on mobile devices.
     const requestedClips=Array.isArray(options.vocalClips)&&options.vocalClips.length?options.vocalClips:[{start:options.clipStart,end:options.clipEnd,offset:options.clipOffset}];
     const vocalClips=requestedClips.map((clip,index)=>{
       const start=Math.max(0,Math.min(vocalBuffer.duration-.05,Number(clip.start)||0));
