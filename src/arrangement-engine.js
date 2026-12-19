@@ -609,15 +609,26 @@ export class GrooveEngine {
     // This prevents every uploaded vocal from receiving the same four-bar drum loop.
     const phraseShift=this.generationSeed%4;
     const kicks=(patterns[this.style]||patterns.afrobeats)[(bar+phraseShift+Math.floor(bar/4))%4];
-    const rack=this.drumPattern;
-    const has=(name,defaults)=>Array.isArray(rack?.[name])?rack[name].includes(s):defaults;
-    if(!intro&&!outro&&(rack?has("kick",false):kicks.includes(s)))this.kick(t,(fill&&s>=12?1.1:1)*energy);
-    if(!intro&&!outro&&(rack?has("snare",false):[4,12].includes(s)))this.snare(t,.92*energy);
+    const variation=this.generationSeed%4;
+    const snarePatterns={
+      afrobeats:[[4,12],[4,11,12],[3,7,12],[4,12,15]],
+      amapiano:[[4,12],[4,11,12],[4,10,12],[3,7,12]],
+      highlife:[[4,12],[4,12,14],[3,11],[4,10,12]],
+      gospel:[[4,12],[4,11,12],[3,7,12],[4,12,15]]
+    };
+    const hatPatterns=[
+      [0,2,4,6,8,10,12,14],[1,3,5,7,9,11,13,15],
+      [0,3,4,7,8,11,12,15],[0,2,5,6,8,10,13,14]
+    ];
+    const snareSteps=(snarePatterns[this.style]||snarePatterns.afrobeats)[(bar+variation)%4];
+    const hatSteps=hatPatterns[(variation+Math.floor(bar/2))%4];
+    const shakerSteps=this.style==="highlife"?[3,7,11,15]:variation===0?[3,11,15]:variation===1?[2,6,10,14]:variation===2?[1,5,9,13]:[3,7,11,15];
+    if(!intro&&!outro&&kicks.includes(s))this.kick(t,(fill&&s>=12?1.1:1)*energy);
+    if(!intro&&!outro&&snareSteps.includes(s))this.snare(t,.92*energy);
     if(!intro&&!outro){
-      const defaultHat=(this.style==="amapiano"||this.style==="afrobeats")?s%2===0:s%4===2;
-      if(rack?has("hat",false):defaultHat)this.hat(t,rack?.hat?.includes(s)?.022:.028,(rack?.hat?.includes(s)?.075:(bar%2===0?.075:.055))*energy);
-      const defaultShaker=(this.style==="highlife"&&[3,7,11,15].includes(s))||((this.style==="amapiano"||this.style==="afrobeats")&&(bar===1||bar===3)&&[3,11,15].includes(s));
-      if(rack?has("shaker",false):defaultShaker)this.shaker(t,.04,.04*energy);
+      const defaultHat=(this.style==="amapiano"||this.style==="afrobeats")?hatSteps.includes(s):s%4===2||hatSteps.includes(s);
+      if(defaultHat)this.hat(t,.028,(bar%2===0?.075:.055)*energy);
+      if(shakerSteps.includes(s))this.shaker(t,.04,.04*energy);
     }
     const bassMidi=this.bassNoteForBar(bar);
     const bassGrooveShift=this.generationSeed%2;
