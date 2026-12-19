@@ -1,7 +1,7 @@
 import "./styles.css";
 import { analyseAudio } from "./audio-analysis.js";
 import { GrooveEngine } from "./arrangement-engine.js";
-import { processVocal, correctVocalPitch, convertAudioBlobToWav } from "./vocal-processing.js";
+import { processVocal, correctVocalPitch, masterMix } from "./vocal-processing.js";
 const $ = id => document.getElementById(id);
 function updateConnectionStatus(){
   const status=$("connection-status");
@@ -113,15 +113,9 @@ mixButton.addEventListener("click",async()=>{
     const polished=await processVocal(recordingBlob);
     const selectedStyle=activeStyle();
     const webmResult=await grooveEngine.exportMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode});
-    $( "mix-status" ).textContent="Converting mix to WAV…";
-    let result,extension;
-    try {
-      result=await convertAudioBlobToWav(webmResult);
-      extension="wav";
-    } catch(conversionError) {
-      result=webmResult;
-      extension="webm";
-    }
+    $( "mix-status" ).textContent="Mastering mix and exporting WAV…";
+    const result=await masterMix(webmResult);
+    const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
     mixUrl=URL.createObjectURL(result);
     mixPlayback.src=mixUrl;mixPlayback.hidden=false;
@@ -131,8 +125,8 @@ mixButton.addEventListener("click",async()=>{
     mixDownload.hidden=false;
     $("mix-status").textContent="Your mix is ready";
     $("mix-note").textContent=extension==="wav"
-      ?"Your processed vocal and "+styleLabel(selectedStyle)+" accompaniment are combined in a 16-bit WAV file. This is an unmastered mix; listen back and check the balance before release."
-      :"The mix is ready in WebM because this browser could not convert it to WAV. Try Chrome on Android. This is not yet a mastered release.";
+      ?"Your processed vocal and "+styleLabel(selectedStyle)+" accompaniment have received gentle EQ, compression, peak control and -1 dBFS peak normalisation. Exported as 16-bit WAV. This is an automatic first-pass master, not a guaranteed release-ready master; listen back carefully."
+      :"Your mastered WAV is ready. Listen back carefully before release.";
   }catch(error){
     grooveEngine.stop();
     $("mix-status").textContent="Mix export failed";
