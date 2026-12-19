@@ -513,7 +513,8 @@ mixButton.addEventListener("click",async()=>{
     mp3Download.hidden=true;
     mp3Button.disabled=false;
     $("mix-status").textContent="Your WAV song is ready";
-    $("mix-note").textContent="Your WAV is ready. The vocal was loudness-adjusted, EQ and compression were applied, and the beat was ducked under stronger vocal phrases. Use Export MP3 only if you also need an MP3 file.";
+    const syncNote=grooveEngine.beatSync?.phase>0.01?" Beat start was adjusted using the timing of your vocal attacks.":" The vocal rhythm was not clear enough for a reliable phase adjustment, so the estimated BPM grid was retained.";
+    $("mix-note").textContent="Your WAV is ready. The vocal was loudness-adjusted, EQ and compression were applied, and the beat was ducked under stronger vocal phrases."+syncNote+" Use Export MP3 only if you also need an MP3 file.";
   }catch(error){
     grooveEngine.stop();
     $("mix-status").textContent="Mix export failed";
