@@ -67,7 +67,7 @@ function nearestScaleFrequency(frequency,keyRoot,keyMode) {
 }
 // Experimental monophonic PSOLA-style correction for a single lead vocal.
 // Unvoiced sounds are retained; pitch movement is limited to one semitone.
-function tuneBuffer(input,keyRoot=0,keyMode="major") {
+function tuneBuffer(input,keyRoot=0,keyMode="major",strength=0.72) {
   const rate=input.sampleRate,length=input.length,channels=input.numberOfChannels;
   const mono=new Float32Array(length);
   const source=Array.from({length:channels},(_,c)=>input.getChannelData(c));
@@ -82,7 +82,9 @@ function tuneBuffer(input,keyRoot=0,keyMode="major") {
     const f0=estimateF0(analysis,Math.round(center/decimation),analysisRate);
     if(!f0)continue;
     const target=nearestScaleFrequency(f0,keyRoot,keyMode);
-    const limited=Math.max(f0/Math.pow(2,1/12),Math.min(f0*Math.pow(2,1/12),target));
+    const maxSemitones=strength>=0.95?3:1.5;
+    const correction=Math.pow(target/f0,Math.max(0,Math.min(1,strength)));
+    const limited=Math.max(f0/Math.pow(2,maxSemitones/12),Math.min(f0*Math.pow(2,maxSemitones/12),f0*correction));
     const sourcePeriod=rate/f0,targetPeriod=rate/limited;
     const half=Math.max(8,Math.min(Math.round(sourcePeriod),Math.round(rate*0.012)));
     const grainRange=Math.ceil(hop/targetPeriod)+2;
@@ -105,12 +107,12 @@ function tuneBuffer(input,keyRoot=0,keyMode="major") {
   }
   return output;
 }
-export async function correctVocalPitch(blob,keyRoot=0,keyMode="major") {
+export async function correctVocalPitch(blob,keyRoot=0,keyMode="major",strength=0.72) {
   const decoder=new AudioContext();
   let input;
   try { input=await decoder.decodeAudioData(await blob.arrayBuffer()); }
   finally { await decoder.close(); }
-  const tuned=tuneBuffer(input,keyRoot,keyMode);
+  const tuned=tuneBuffer(input,keyRoot,keyMode,strength);
   const offline=new OfflineAudioContext(tuned.numberOfChannels,tuned.length,tuned.sampleRate);
   const source=offline.createBufferSource();source.buffer=tuned;
   const highpass=offline.createBiquadFilter();highpass.type="highpass";highpass.frequency.value=75;
@@ -119,12 +121,25 @@ export async function correctVocalPitch(blob,keyRoot=0,keyMode="major") {
   return encodeWav(await offline.startRendering());
 }
 
-export async function processVocal(blob) {
+export async function processVocal(blob,mode="natural") {
   const decoder=new AudioContext();
   let input;
   try { input=await decoder.decodeAudioData(await blob.arrayBuffer()); }
   finally { await decoder.close(); }
   reduceRoomNoise(input);
+  // Smoothed 50 ms phrase-level gain riding; quiet breaths/noise are not boosted.
+  const windowSize=Math.max(1,Math.round(input.sampleRate*0.05));
+  const channelData=Array.from({length:input.numberOfChannels},(_,c)=>input.getChannelData(c));
+  let appliedGain=1;
+  const targetRms=mode==="tight"?0.16:0.125;
+  for(let start=0;start<input.length;start+=windowSize){
+    const end=Math.min(input.length,start+windowSize);let energy=0,count=0;
+    for(const channel of channelData)for(let i=start;i<end;i++){energy+=channel[i]*channel[i];count++;}
+    const rms=Math.sqrt(energy/Math.max(1,count));
+    const desired=rms<0.003?1:Math.max(0.72,Math.min(mode==="tight"?3.2:2.2,targetRms/Math.max(rms,0.0001)));
+    const smooth=desired<appliedGain?0.32:0.12;
+    for(let i=start;i<end;i++){appliedGain+=(desired-appliedGain)*smooth;for(const channel of channelData)channel[i]*=appliedGain;}
+  }
   const offline=new OfflineAudioContext(2,input.length,input.sampleRate);
   const source=offline.createBufferSource(); source.buffer=input;
   const highpass=offline.createBiquadFilter();
@@ -134,7 +149,7 @@ export async function processVocal(blob) {
   const presence=offline.createBiquadFilter();
   presence.type="peaking"; presence.frequency.value=3200; presence.Q.value=0.85; presence.gain.value=1.2;
   const compressor=offline.createDynamicsCompressor();
-  compressor.threshold.value=-22; compressor.knee.value=18; compressor.ratio.value=2.7;
+  compressor.threshold.value=mode==="tight"?-25:-22; compressor.knee.value=18; compressor.ratio.value=mode==="tight"?3.4:2.7;
   compressor.attack.value=0.008; compressor.release.value=0.18;
   // Split-band de-essing: keep the vocal body intact while gently controlling sharp sibilants.
   const bodyBand=offline.createBiquadFilter();bodyBand.type="lowpass";bodyBand.frequency.value=6200;bodyBand.Q.value=.707;
