@@ -57,7 +57,7 @@ function renderAudioTrackList(){
     const row=document.createElement("div");row.className="audio-track-row";
     const heading=document.createElement("strong");heading.textContent=track.name;row.appendChild(heading);
     const offsetLabel=document.createElement("label");offsetLabel.textContent="Start (s) ";
-    const offset=document.createElement("input");offset.type="number";offset.min="0";offset.max="300";offset.step=".1";offset.value=track.offset;offset.addEventListener("change",()=>{track.offset=Math.max(0,Math.min(300,Number(offset.value)||0));offset.value=track.offset;});offsetLabel.appendChild(offset);row.appendChild(offsetLabel);
+    const offset=document.createElement("input");offset.type="number";offset.min="0";offset.max="300";offset.step=".1";offset.value=track.offset;offset.addEventListener("change",()=>{track.offset=Math.max(0,Math.min(300,Number(offset.value)||0));offset.value=track.offset;drawArrangementTimeline();});offsetLabel.appendChild(offset);row.appendChild(offsetLabel);
     const gainLabel=document.createElement("label");gainLabel.textContent="Level ";
     const gain=document.createElement("input");gain.type="range";gain.min="0";gain.max="150";gain.value=Math.round(track.gain*100);gain.addEventListener("input",()=>track.gain=Number(gain.value)/100);gainLabel.appendChild(gain);row.appendChild(gainLabel);
     const remove=document.createElement("button");remove.type="button";remove.className="secondary-button";remove.textContent="Remove";remove.addEventListener("click",()=>{audioTracks=audioTracks.filter(item=>item.id!==track.id);renderAudioTrackList();});row.appendChild(remove);host.appendChild(row);
