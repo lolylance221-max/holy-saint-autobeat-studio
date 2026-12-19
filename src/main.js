@@ -154,9 +154,65 @@ const formatTime=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.flo
 function updateTimer(){$("timer").textContent=formatTime((Date.now()-startedAt)/1000);timerFrame=requestAnimationFrame(updateTimer)}
 function monitorInput(){if(!analyser)return;const data=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(data);let sum=0;for(const v of data){const x=(v-128)/128;sum+=x*x}$("input-meter").style.width=Math.min(100,Math.sqrt(sum/data.length)*260)+"%";meterFrame=requestAnimationFrame(monitorInput)}
 async function startRecording(){if(extraRecorder?.state==="recording"){$("recording-status").textContent="Stop the extra audio take first";return;}hasAnalysis=false;decodedVocalBuffer=null;lastKeyRoot=0;lastKeyMode="major";lastMelodyMidi=[];lastMelodyEvents=[];lastVocalOnsets=[];lastDurationSeconds=0;vocalClips=[];selectedClipId=null;nextClipNumber=1;waveformPeaks=null;syncTimeline();grooveTempo.disabled=false;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});audioContext=new AudioContext();const source=audioContext.createMediaStreamSource(stream);analyser=audioContext.createAnalyser();analyser.fftSize=1024;source.connect(analyser);const mimeType=["audio/webm;codecs=opus","audio/webm","audio/mp4"].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mimeType?{mimeType}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=finishRecording;recorder.start(250);startedAt=Date.now();updateTimer();monitorInput();recordButton.disabled=true;recordButton.classList.add("recording");recordButton.innerHTML="<span></span> Recording…";stopButton.disabled=false;analyseButton.disabled=true;$("recording-status").textContent="Recording";$("record-hint").textContent="Sing naturally. Keep a steady distance from your microphone."}catch(e){$("recording-status").textContent="Microphone unavailable";$("record-hint").textContent=e.message||"Check browser microphone permissions."}}
-function finishRecording(){recordingBlob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});if(playbackUrl)URL.revokeObjectURL(playbackUrl);playbackUrl=URL.createObjectURL(recordingBlob);playback.src=playbackUrl;playback.hidden=false;const ext=recordingBlob.type.includes("mp4")?"m4a":"webm";$("download-link").href=playbackUrl;$("download-link").download="holy-saint-vocal-take."+ext;$("download-link").hidden=false;analyseButton.disabled=false;$("length-value").textContent=formatTime((Date.now()-startedAt)/1000);$("recording-status").textContent="Take ready — analysing automatically";$("record-hint").textContent="Your vocal is being analysed automatically. You can build the accompaniment when analysis finishes.";recordButton.disabled=false;recordButton.classList.remove("recording");recordButton.innerHTML="<span></span> Record again";stopButton.disabled=true;$("input-meter").style.width="0";cancelAnimationFrame(meterFrame);cancelAnimationFrame(timerFrame);stream?.getTracks().forEach(t=>t.stop());audioContext?.close();runAnalysis().then(()=>{if(hasAnalysis)mixButton.click();})}
+function finishRecording(){recordingBlob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});if(playbackUrl)URL.revokeObjectURL(playbackUrl);playbackUrl=URL.createObjectURL(recordingBlob);playback.src=playbackUrl;playback.hidden=false;const ext=recordingBlob.type.includes("mp4")?"m4a":"webm";$("download-link").href=playbackUrl;$("download-link").download="holy-saint-vocal-take."+ext;$("download-link").hidden=false;analyseButton.disabled=false;$("length-value").textContent=formatTime((Date.now()-startedAt)/1000);$("recording-status").textContent="Take ready — analysing automatically";$("record-hint").textContent="Your vocal is being analysed automatically. You can build the accompaniment when analysis finishes.";recordButton.disabled=false;recordButton.classList.remove("recording");recordButton.innerHTML="<span></span> Record again";stopButton.disabled=true;$("input-meter").style.width="0";cancelAnimationFrame(meterFrame);cancelAnimationFrame(timerFrame);stream?.getTracks().forEach(t=>t.stop());audioContext?.close();runAnalysis().then(complete=>{if(complete&&hasAnalysis)mixButton.click();})}
 function stopRecording(){if(recorder?.state==="recording")recorder.stop()}
-async function runAnalysis(){if(!recordingBlob)return;analyseButton.disabled=true;$("analysis-status").textContent="Analysing…";try{const r=await analyseAudio(recordingBlob);decodedVocalBuffer=r.audioBuffer||null;$("tempo-value").innerHTML=r.tempo?r.tempo+" <small>BPM</small>":"Unclear";if(r.tempo){lastTempo=r.tempo;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}else{lastTempo=112;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}grooveTempo.disabled=false;$("pitch-value").textContent=r.pitchName||"Unclear";$("key-value").textContent=r.keyName?(r.keyName+" "+(r.keyMode==="minor"?"minor":"major")):"Unclear";if(r.keyName){const roots=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];lastKeyRoot=roots.indexOf(r.keyName);lastKeyMode=r.keyMode||"major";}lastDurationSeconds=Number(r.duration)||0;const lengthMinutes=Math.floor(lastDurationSeconds/60),lengthSeconds=Math.floor(lastDurationSeconds%60);$("length-value").textContent=lengthMinutes+":"+String(lengthSeconds).padStart(2,"0");await loadWaveform(recordingBlob,decodedVocalBuffer);if(!vocalClips.length)setInitialClip(lastDurationSeconds);else{vocalClips=vocalClips.map(c=>({...c,start:Math.min(c.start,Math.max(0,lastDurationSeconds-.1)),end:Math.max(c.start+.1,Math.min(c.end,lastDurationSeconds))}));syncSelectedClip();}syncTimeline();lastMelodyMidi=(r.melodyNotes||[]).map(noteLabelToMidi).filter(Number.isFinite).slice(0,48);lastMelodyEvents=Array.isArray(r.melodyEvents)?r.melodyEvents:[];lastVocalOnsets=Array.isArray(r.vocalOnsets)?r.vocalOnsets:[];const chordText=Array.isArray(r.chordSuggestions)?r.chordSuggestions.join(" · "):"";if($("chord-value"))$("chord-value").textContent=chordText?"Suggested chords (approx.): "+chordText:"Chord suggestions are unclear in this vocal; choose chords by ear.";const melodyText=(r.melodyNotes||[]).slice(0,24).join(" · ");$("melody-value").textContent=melodyText?"Detected vocal notes (approx.): "+melodyText:"The melody could not be tracked clearly in this take."; $("analysis-status").textContent="Analysis complete";$("analysis-note").textContent=r.note+(r.keyName?" Estimated-key confidence: "+Math.round((r.keyConfidence||0)*100)+"%.":"")+(r.tempo? (r.tempoConfidence<0.18?" The tempo confidence is low, so the beat may need a later correction.":""):" No clear pulse was detected, so the studio will use a 112 BPM starting tempo.")}catch(e){$("analysis-status").textContent="Analysis failed";$("analysis-note").textContent=e.message||"Could not analyse this recording."}finally{analyseButton.disabled=false}}
+let analysisPromise=null;
+function runAnalysis(){
+  if(!recordingBlob)return Promise.resolve(false);
+  if(analysisPromise)return analysisPromise;
+  analysisPromise=(async()=>{
+    hasAnalysis=false;
+    analyseButton.disabled=true;
+    $("analysis-status").textContent="Analysing…";
+    $("analysis-note").textContent="Please wait. Production will begin only after vocal analysis is fully complete.";
+    try{
+      const r=await analyseAudio(recordingBlob);
+      decodedVocalBuffer=r.audioBuffer||null;
+      $("tempo-value").innerHTML=r.tempo?r.tempo+" <small>BPM</small>":"Unclear";
+      if(r.tempo){lastTempo=r.tempo;}else{lastTempo=112;}
+      $("groove-tempo").value=lastTempo;
+      $("groove-tempo-value").textContent=lastTempo+" BPM";
+      grooveTempo.disabled=false;
+      $("pitch-value").textContent=r.pitchName||"Unclear";
+      $("key-value").textContent=r.keyName?(r.keyName+" "+(r.keyMode==="minor"?"minor":"major")):"Unclear";
+      if(r.keyName){
+        const roots=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+        lastKeyRoot=roots.indexOf(r.keyName);
+        lastKeyMode=r.keyMode||"major";
+      }
+      lastDurationSeconds=Number(r.duration)||0;
+      const lengthMinutes=Math.floor(lastDurationSeconds/60),lengthSeconds=Math.floor(lastDurationSeconds%60);
+      $("length-value").textContent=lengthMinutes+":"+String(lengthSeconds).padStart(2,"0");
+      await loadWaveform(recordingBlob,decodedVocalBuffer);
+      if(!vocalClips.length)setInitialClip(lastDurationSeconds);
+      else{
+        vocalClips=vocalClips.map(c=>({...c,start:Math.min(c.start,Math.max(0,lastDurationSeconds-.1)),end:Math.max(c.start+.1,Math.min(c.end,lastDurationSeconds))}));
+        syncSelectedClip();
+      }
+      syncTimeline();
+      lastMelodyMidi=(r.melodyNotes||[]).map(noteLabelToMidi).filter(Number.isFinite).slice(0,48);
+      lastMelodyEvents=Array.isArray(r.melodyEvents)?r.melodyEvents:[];
+      lastVocalOnsets=Array.isArray(r.vocalOnsets)?r.vocalOnsets:[];
+      const chordText=Array.isArray(r.chordSuggestions)?r.chordSuggestions.join(" · "):"";
+      if($("chord-value"))$("chord-value").textContent=chordText?"Suggested chords (approx.): "+chordText:"Chord suggestions are unclear in this vocal; choose chords by ear.";
+      const melodyText=(r.melodyNotes||[]).slice(0,24).join(" · ");
+      $("melody-value").textContent=melodyText?"Detected vocal notes (approx.): "+melodyText:"The melody could not be tracked clearly in this take.";
+      $("analysis-status").textContent="Analysis complete";
+      $("analysis-note").textContent=r.note+(r.keyName?" Estimated-key confidence: "+Math.round((r.keyConfidence||0)*100)+"%.":"")+(r.tempo?(r.tempoConfidence<0.18?" The tempo confidence is low, so the beat may need a later correction.":""):" No clear pulse was detected, so the studio will use a 112 BPM starting tempo.");
+      // Mark analysis complete only after every analysis result and waveform step is ready.
+      hasAnalysis=true;
+      return true;
+    }catch(e){
+      hasAnalysis=false;
+      $("analysis-status").textContent="Analysis failed";
+      $("analysis-note").textContent=(e.message||"Could not analyse this recording.")+" Production has been stopped. Please try analysing the vocal again.";
+      return false;
+    }finally{
+      analyseButton.disabled=false;
+    }
+  })();
+  return analysisPromise.finally(()=>{analysisPromise=null;});
+}
 
 
 const trimIn=$("clip-trim-in"),trimOut=$("clip-trim-out"),clipMove=$("clip-move");
@@ -491,7 +547,7 @@ mp3Button.addEventListener("click",async()=>{
 });
 mixButton.addEventListener("click",async()=>{
   if(!recordingBlob){$("mix-status").textContent="Record a vocal first";$("mix-note").textContent="Record and analyse your singing before creating the finished mix.";return;}
-  if(!hasAnalysis){$("mix-status").textContent="Analysing vocal…";await runAnalysis();}
+  if(!hasAnalysis){$("mix-status").textContent="Analysing vocal…";const analysisComplete=await runAnalysis();if(!analysisComplete||!hasAnalysis){$("mix-status").textContent="Vocal analysis did not finish";$("mix-note").textContent="Production has not started. Please retry the vocal analysis.";return;}}
   mixButton.disabled=true;mp3Button.disabled=true;
   $("mix-status").textContent="Preparing your song…";
   $("mix-note").textContent="The studio is analysing the vocal timing, building the backing arrangement and preparing a phone-optimised WAV render. Keep this page open.";
@@ -574,7 +630,7 @@ audioFile.addEventListener("change",()=>{
   $("download-link").href=playbackUrl;$("download-link").download=name;$("download-link").textContent="Download original vocal";$("download-link").hidden=false;
   analyseButton.disabled=false;
   $("recording-status").textContent="Analysing imported vocal…";
-  runAnalysis().then(()=>{if(hasAnalysis)mixButton.click();});
+  runAnalysis().then(complete=>{if(complete&&hasAnalysis)mixButton.click();});
 });
 
 recordButton.addEventListener("click",startRecording);stopButton.addEventListener("click",stopRecording);analyseButton.addEventListener("click",runAnalysis);
