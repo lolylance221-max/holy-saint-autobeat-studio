@@ -151,11 +151,28 @@ async function generateAIBacking(){
       body:recordingBlob
     });
     if(!response.ok){
-      let message="The model could not generate accompaniment.";
+      let message="The model could not accept your vocal.";
       try{const data=await response.json();message=data.error||message;if(data.availableEndpoints?.length)message+=" Available model endpoints: "+data.availableEndpoints.join(", ");}catch{}
       throw new Error(message);
     }
-    const generatedBlob=await response.blob();
+    const job=await response.json();
+    if(!job.jobId)throw new Error("The studio did not receive a generation job ID.");
+    let jobState="queued",jobInfo=null;
+    for(let attempt=0;attempt<180;attempt++){
+      await new Promise(resolve=>setTimeout(resolve,5000));
+      const poll=await fetch(bridge+"/v1/generate-accompaniment/"+encodeURIComponent(job.jobId));
+      if(!poll.ok)throw new Error("Could not check the generation job. Please try again.");
+      jobInfo=await poll.json();jobState=jobInfo.status;
+      if(jobState==="succeeded"||jobState==="failed")break;
+      status.textContent=jobState==="running"?"Generating your music…":"Waiting for free GPU…";
+      note.textContent="ACE-Step is processing your vocal. You can keep this screen open; the studio checks the model automatically.";
+    }
+    if(jobState==="failed")throw new Error(jobInfo?.error||"ACE-Step could not complete this generation.");
+    if(jobState!=="succeeded")throw new Error("The free model is still processing after 15 minutes. Please try again later.");
+    status.textContent="Downloading generated backing…";
+    const audioResponse=await fetch(bridge+jobInfo.audioUrl);
+    if(!audioResponse.ok)throw new Error("The model finished, but the studio could not retrieve the generated instrumental.");
+    const generatedBlob=await audioResponse.blob();
     if(!generatedBlob.size)throw new Error("The model returned an empty audio file.");
     addAudioTrack(generatedBlob,"ACE-Step AI accompaniment");
     const preview=$("ai-generated-preview");
