@@ -15,6 +15,9 @@ async function runAnalysis(){if(!recordingBlob)return;analyseButton.disabled=tru
 const groovePlay=$("groove-play"),grooveStop=$("groove-stop"),grooveTempo=$("groove-tempo"),grooveStyle=$("groove-style");
 grooveTempo.disabled=true;
 const matchButton=$("match-vocal-button");
+function chooseAfricanStyle(bpm){if(bpm<90)return "gospel";if(bpm<108)return "highlife";if(bpm<138)return "amapiano";return "afrobeats";}
+function activeStyle(){return grooveStyle.value==="auto"?chooseAfricanStyle(Number(grooveTempo.value)||112):grooveStyle.value;}
+function styleLabel(style){return ({afrobeats:"Afrobeats",amapiano:"Amapiano",highlife:"Highlife",gospel:"African Gospel"})[style]||style;}
 matchButton.addEventListener("click",async()=>{
   if(!recordingBlob){$("groove-status").textContent="Record a vocal first";$("groove-note").textContent="Record your singing, then analyse it before matching the groove.";return;}
   if(!hasAnalysis){$("groove-status").textContent="Analysing your vocal…";await runAnalysis();if(!hasAnalysis){$("groove-status").textContent="Could not find a clear pulse";$("groove-note").textContent="This recording has no reliable automatic tempo estimate. Try a vocal take with a clearer rhythmic pulse.";return;}}
@@ -23,11 +26,12 @@ matchButton.addEventListener("click",async()=>{
   $("groove-note").textContent="Loading the selected African instruments at your analysed tempo.";
   try{
     grooveEngine.stop();playback.pause();playback.currentTime=0;
-    await grooveEngine.start({bpm:grooveTempo.value,style:grooveStyle.value});
+    const selectedStyle=activeStyle();
+    await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle});
     await playback.play();
     grooveStop.disabled=false;
     $("groove-status").textContent="Playing with your vocal";
-    $("groove-note").textContent="Your recorded vocal is playing with the selected groove at "+grooveTempo.value+" BPM. Tempo is estimated automatically; melody and chord matching are still being developed.";
+    $("groove-note").textContent="Your vocal is playing with "+styleLabel(selectedStyle)+" at "+grooveTempo.value+" BPM. Auto mode selects a starting style from tempo; it does not yet recognise musical genre or chords.";
   }catch(e){
     grooveEngine.stop();groovePlay.disabled=false;grooveStop.disabled=true;
     $("groove-status").textContent="Could not start matched playback";
@@ -35,7 +39,7 @@ matchButton.addEventListener("click",async()=>{
   }finally{matchButton.disabled=false;}
 });
 
-groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{await grooveEngine.start({bpm:grooveTempo.value,style:grooveStyle.value});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Sampled melodic instruments are playing with the African drum pattern. Try another style after stopping."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
+groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
 grooveStop.addEventListener("click",()=>{grooveEngine.stop();playback.pause();groovePlay.disabled=false;grooveStop.disabled=true;$("groove-status").textContent="Preview stopped";$("groove-note").textContent="Choose a style and play again. Previously loaded instrument files may be served from your browser cache."});
 recordButton.addEventListener("click",startRecording);stopButton.addEventListener("click",stopRecording);analyseButton.addEventListener("click",runAnalysis);
 $("connection-status").textContent=navigator.onLine?"ONLINE":"OFFLINE";window.addEventListener("online",()=>$("connection-status").textContent="ONLINE");window.addEventListener("offline",()=>$("connection-status").textContent="OFFLINE");
