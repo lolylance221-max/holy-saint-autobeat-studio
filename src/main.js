@@ -22,7 +22,64 @@ async function startRecording(){hasAnalysis=false;lastKeyRoot=0;lastKeyMode="maj
 function finishRecording(){recordingBlob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});if(playbackUrl)URL.revokeObjectURL(playbackUrl);playbackUrl=URL.createObjectURL(recordingBlob);playback.src=playbackUrl;playback.hidden=false;const ext=recordingBlob.type.includes("mp4")?"m4a":"webm";$("download-link").href=playbackUrl;$("download-link").download="holy-saint-vocal-take."+ext;$("download-link").hidden=false;analyseButton.disabled=false;$("length-value").textContent=formatTime((Date.now()-startedAt)/1000);$("recording-status").textContent="Take ready — analysing automatically";$("record-hint").textContent="Your vocal is being analysed automatically. You can build the accompaniment when analysis finishes.";recordButton.disabled=false;recordButton.classList.remove("recording");recordButton.innerHTML="<span></span> Record again";stopButton.disabled=true;$("input-meter").style.width="0";cancelAnimationFrame(meterFrame);cancelAnimationFrame(timerFrame);stream?.getTracks().forEach(t=>t.stop());audioContext?.close();runAnalysis()}
 function stopRecording(){if(recorder?.state==="recording")recorder.stop()}
 async function runAnalysis(){if(!recordingBlob)return;analyseButton.disabled=true;$("analysis-status").textContent="Analysing…";try{const r=await analyseAudio(recordingBlob);$("tempo-value").innerHTML=r.tempo?r.tempo+" <small>BPM</small>":"Unclear";if(r.tempo){lastTempo=r.tempo;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}else{lastTempo=112;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}grooveTempo.disabled=false;$("pitch-value").textContent=r.pitchName||"Unclear";$("key-value").textContent=r.keyName?(r.keyName+" "+(r.keyMode==="minor"?"minor":"major")):"Unclear";if(r.keyName){const roots=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];lastKeyRoot=roots.indexOf(r.keyName);lastKeyMode=r.keyMode||"major";}lastDurationSeconds=Number(r.duration)||0;lastMelodyMidi=(r.melodyNotes||[]).map(noteLabelToMidi).filter(Number.isFinite).slice(0,48);lastMelodyEvents=Array.isArray(r.melodyEvents)?r.melodyEvents:[];lastVocalOnsets=Array.isArray(r.vocalOnsets)?r.vocalOnsets:[];const melodyText=(r.melodyNotes||[]).slice(0,24).join(" · ");$("melody-value").textContent=melodyText?"Detected vocal notes (approx.): "+melodyText:"The melody could not be tracked clearly in this take."; $("analysis-status").textContent="Analysis complete";$("analysis-note").textContent=r.note+(r.keyName?" Estimated-key confidence: "+Math.round((r.keyConfidence||0)*100)+"%.":"")+(r.tempo? (r.tempoConfidence<0.18?" The tempo confidence is low, so the beat may need a later correction.":""):" No clear pulse was detected, so the studio will use a 112 BPM starting tempo.")}catch(e){$("analysis-status").textContent="Analysis failed";$("analysis-note").textContent=e.message||"Could not analyse this recording."}finally{analyseButton.disabled=false}}
-const mixerDefaults={drums:1,bass:1,keys:1,guitar:1,strings:1,choir:1};
+
+const PROJECT_DB="holy-saint-daw-projects",PROJECT_STORE="sessions";
+function openProjectDB(){
+  return new Promise((resolve,reject)=>{
+    if(!("indexedDB" in window)){reject(new Error("This browser does not support local project storage."));return;}
+    const request=indexedDB.open(PROJECT_DB,1);
+    request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(PROJECT_STORE))db.createObjectStore(PROJECT_STORE);};
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error("Could not open project storage."));
+  });
+}
+async function projectDBAction(mode,value){
+  const db=await openProjectDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(PROJECT_STORE,mode==="get"?"readonly":"readwrite");
+    const store=tx.objectStore(PROJECT_STORE);
+    const req=mode==="put"?store.put(value,"current"):store.get("current");
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error||new Error("Project storage operation failed."));
+    tx.oncomplete=()=>db.close();
+    tx.onerror=()=>{db.close();reject(tx.error||new Error("Project storage transaction failed."));};
+  });
+}
+async function saveProject(){
+  if(!recordingBlob){$("project-status").textContent="Record or import a vocal before saving a project.";return;}
+  const saveButton=$("save-project");saveButton.disabled=true;$("project-status").textContent="Saving project on this device…";
+  try{
+    const project={version:1,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels()};
+    await projectDBAction("put",project);
+    $("project-status").textContent="Project saved on this device. You can close the page and load it again later in this browser.";
+  }catch(error){$("project-status").textContent=(error.message||"Could not save project.")+" Check available device storage.";}
+  finally{saveButton.disabled=false;}
+}
+async function loadProject(){
+  const loadButton=$("load-project");loadButton.disabled=true;$("project-status").textContent="Looking for a saved project…";
+  try{
+    const project=await projectDBAction("get");
+    if(!project){$("project-status").textContent="No saved project was found on this device.";return;}
+    recordingBlob=project.audio;
+    if(playbackUrl)URL.revokeObjectURL(playbackUrl);
+    playbackUrl=URL.createObjectURL(recordingBlob);playback.src=playbackUrl;playback.hidden=false;
+    $("project-name").value=project.name||"My Holy Saint Project";
+    grooveTempo.value=project.tempo||112;lastTempo=Number(grooveTempo.value)||112;grooveTempo.disabled=false;$("groove-tempo-value").textContent=lastTempo+" BPM";
+    grooveStyle.value=project.style||"auto";$("harmony-enabled").checked=!!project.harmony;
+    for(const [name,level] of Object.entries(project.trackLevels||{})){const slider=$(name+"-level");if(slider)slider.value=Math.round(Math.max(0,Math.min(1.5,Number(level)||0))*100);}
+    syncMixerLabels();grooveEngine.setTrackLevels(getTrackLevels());
+    $("recording-status").textContent="Saved project loaded";$("record-hint").textContent="Loaded: "+(project.name||"My Holy Saint Project");
+    $("download-link").href=playbackUrl;$("download-link").download="holy-saint-project-vocal";$("download-link").hidden=false;
+    analyseButton.disabled=false;hasAnalysis=false;
+    $("project-status").textContent="Project restored. Reanalysing vocal to rebuild melody and timing data…";
+    await runAnalysis();
+    $("project-status").textContent="Project loaded. Review the vocal and continue working.";
+  }catch(error){$("project-status").textContent=error.message||"Could not load the saved project.";}
+  finally{loadButton.disabled=false;}
+}
+$("save-project").addEventListener("click",saveProject);
+$("load-project").addEventListener("click",loadProject);
+\nconst mixerDefaults={drums:1,bass:1,keys:1,guitar:1,strings:1,choir:1};
 function getTrackLevels(){return Object.fromEntries(Object.keys(mixerDefaults).map(name=>[name,Math.max(0,Math.min(1.5,(Number($(name+"-level")?.value)||0)/100))]));}
 function syncMixerLabels(){for(const name of Object.keys(mixerDefaults)){const slider=$(name+"-level"),out=$(name+"-level-value");if(slider&&out)out.textContent=slider.value+"%";}}
 document.querySelectorAll(".mixer-fader").forEach(slider=>slider.addEventListener("input",()=>{syncMixerLabels();grooveEngine.setTrackLevels(getTrackLevels());}));
