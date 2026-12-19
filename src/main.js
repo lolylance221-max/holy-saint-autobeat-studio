@@ -1,10 +1,18 @@
 import "./styles.css";
+import { Client, handle_file } from "@gradio/client";
 import { analyseAudio } from "./audio-analysis.js";
 import { createAIProducerPlan } from "./ai-producer.js";
 import { GrooveEngine } from "./arrangement-engine.js";
 import JSZip from "jszip";
 import { processVocal, correctVocalPitch } from "./vocal-processing.js";
 import { createMidiSequencer } from "./midi-sequencer.js";
+let aceStepBrowserClientPromise=null;
+async function getAceStepBrowserClient(){
+  if(!aceStepBrowserClientPromise){
+    aceStepBrowserClientPromise=Client.connect("ACE-Music/Ace-Step-v1.5").catch(error=>{aceStepBrowserClientPromise=null;throw error;});
+  }
+  return aceStepBrowserClientPromise;
+}
 const $ = id => document.getElementById(id);
 function updateConnectionStatus(){
   const status=$("connection-status");
@@ -134,54 +142,75 @@ async function generateAIBacking(){
   if(!recordingBlob){$("ai-generation-note").textContent="Record or import your lead vocal first.";return;}
   const button=$("generate-ai-accompaniment"),status=$("generative-status"),note=$("ai-generation-note");
   if(!button||button.dataset.busy==="true")return;
-  button.dataset.busy="true";button.disabled=true;status.textContent="Connecting to model…";
-  note.textContent="Sending your vocal securely to the public ACE-Step model. The free GPU may take time to wake or clear its queue. Keep this page open.";
-  const prompt=$("generative-style")?.value||"Nigerian Afro-gospel instrumental accompaniment with warm piano, energetic log drums, bass and percussion.";
+  button.dataset.busy="true";button.disabled=true;status.textContent="Connecting to free music model…";
+  note.textContent="Connecting directly from your browser to ACE-Step's public ZeroGPU Space. Your vocal is uploaded to the model host for generation; keep this page open.";
+  const prompt=($("generative-style")?.value||"Nigerian Afro-gospel Amapiano instrumental backing with warm piano, energetic log drums, bass and percussion.")+
+    " Instrumental backing only. No lead vocals, no choir, no sung lyrics. Preserve the source vocal's melody, phrasing and timing as closely as possible.";
   try{
-    const bridge=(window.STUDIO_BRIDGE_URL||"https://holy-saint-autobeat-bridge.onrender.com").replace(/\/$/,"");
-    const response=await fetch(bridge+"/v1/generate-accompaniment",{
-      method:"POST",
-      headers:{
-        "Content-Type":recordingBlob.type||"audio/webm",
-        "X-Music-Prompt":prompt,
-        "X-Vocal-BPM":String(lastTempo||""),
-        "X-Vocal-Key":$("key-value")?.textContent||"",
-        "X-Vocal-Duration":String(lastDurationSeconds||"")
-      },
-      body:recordingBlob
+    const app=await getAceStepBrowserClient();
+    const config=app.config;
+    const dependency=(config?.dependencies||[]).find(item=>item.api_name==="generation_wrapper");
+    if(!dependency)throw new Error("The ACE-Step Space no longer exposes its generation API.");
+    const components=new Map((config.components||[]).map(item=>[item.id,item]));
+    const sourceFile=handle_file(recordingBlob);
+    const values=(dependency.inputs||[]).map(id=>{
+      const props=components.get(id)?.props||{};
+      let value=props.value??null;
+      if(id===66)return value||"acestep-v15-xl-turbo";
+      if(id===70)return "cover";
+      if(id===74||id===95)return prompt;
+      if(id===75||id===116)return "unknown";
+      if(id===85)return sourceFile;
+      if(id===92)return null;
+      if(id===96)return "[Instrumental]";
+      if(id===112)return lastTempo||0;
+      if(id===113)return $("key-value")?.textContent||"";
+      if(id===114)return "4";
+      if(id===115)return Math.max(10,Math.round(lastDurationSeconds||recordingBlob.duration||180));
+      if(id===117)return 1;
+      if(id===120)return 8;
+      if(id===121)return "-1";
+      if(id===122)return "mp3";
+      if(id===126)return true;
+      if(id===127)return "ode";
+      if(id===138)return 0.92;
+      if(id===152)return "cover";
+      if(id===153)return "Generate audio semantic tokens based on the given conditions:";
+      if(id===149||id===150)return false;
+      return value;
     });
-    if(!response.ok){
-      let message="The model could not accept your vocal.";
-      try{const data=await response.json();message=data.error||message;if(data.availableEndpoints?.length)message+=" Available model endpoints: "+data.availableEndpoints.join(", ");}catch{}
-      throw new Error(message);
+    status.textContent="Generating your instrumental…";
+    note.textContent="Your vocal has been sent to ACE-Step. The public free GPU may queue; generation can take a while. Your original vocal remains unchanged in the studio.";
+    const result=await app.predict("/generation_wrapper",values);
+    const outputs=result?.data||[];
+    function findAudioRef(value,depth=0){
+      if(depth>7||value==null)return null;
+      if(typeof value==="string")return /^https?:\/\//i.test(value)||value.startsWith("/tmp/")||value.startsWith("/gradio_api/file=")||value.startsWith("/file=")?{path:value}:null;
+      if(Array.isArray(value)){for(const item of value){const found=findAudioRef(item,depth+1);if(found)return found;}return null;}
+      if(typeof value==="object"){
+        if(typeof value.url==="string"||typeof value.path==="string")return value;
+        for(const item of Object.values(value)){const found=findAudioRef(item,depth+1);if(found)return found;}
+      }
+      return null;
     }
-    const job=await response.json();
-    if(!job.jobId)throw new Error("The studio did not receive a generation job ID.");
-    let jobState="queued",jobInfo=null;
-    for(let attempt=0;attempt<180;attempt++){
-      await new Promise(resolve=>setTimeout(resolve,5000));
-      const poll=await fetch(bridge+"/v1/generate-accompaniment/"+encodeURIComponent(job.jobId));
-      if(!poll.ok)throw new Error("Could not check the generation job. Please try again.");
-      jobInfo=await poll.json();jobState=jobInfo.status;
-      if(jobState==="succeeded"||jobState==="failed")break;
-      status.textContent=jobState==="running"?"Generating your music…":"Waiting for free GPU…";
-      note.textContent="ACE-Step is processing your vocal. You can keep this screen open; the studio checks the model automatically.";
-    }
-    if(jobState==="failed")throw new Error(jobInfo?.error||"ACE-Step could not complete this generation.");
-    if(jobState!=="succeeded")throw new Error("The free model is still processing after 15 minutes. Please try again later.");
-    status.textContent="Downloading generated backing…";
-    const audioResponse=await fetch(bridge+jobInfo.audioUrl);
-    if(!audioResponse.ok)throw new Error("The model finished, but the studio could not retrieve the generated instrumental.");
+    const audioRef=findAudioRef(outputs.slice(0,8));
+    if(!audioRef)throw new Error("ACE-Step completed but did not return a generated audio file.");
+    const modelBase="https://ace-music-ace-step-v1-5.hf.space";
+    let audioUrl=audioRef.url||audioRef.path;
+    if(audioUrl.startsWith("/tmp/"))audioUrl=modelBase+"/gradio_api/file="+encodeURIComponent(audioUrl);
+    else if(audioUrl.startsWith("/file=")||audioUrl.startsWith("/gradio_api/file="))audioUrl=modelBase+audioUrl;
+    const audioResponse=await app.fetch(audioUrl);
+    if(!audioResponse.ok)throw new Error("The generated instrumental is ready, but the model host would not return the audio file.");
     const generatedBlob=await audioResponse.blob();
     if(!generatedBlob.size)throw new Error("The model returned an empty audio file.");
-    addAudioTrack(generatedBlob,"ACE-Step AI accompaniment");
+    addAudioTrack(generatedBlob,"ACE-Step AI instrumental backing");
     const preview=$("ai-generated-preview");
     if(preview){if(preview.dataset.objectUrl)URL.revokeObjectURL(preview.dataset.objectUrl);const objectUrl=URL.createObjectURL(generatedBlob);preview.dataset.objectUrl=objectUrl;preview.src=objectUrl;preview.hidden=false;}
-    status.textContent="Backing track added";
-    note.textContent="ACE-Step returned an instrumental and it has been added to your arrangement. Listen to it with your vocal before exporting.";
+    status.textContent="Instrumental added";
+    note.textContent="ACE-Step returned an instrumental track and it has been added to your arrangement. Listen with your original vocal before exporting.";
   }catch(error){
     status.textContent="Generation unavailable";
-    note.textContent=error.message||"The free model may be sleeping, queued or temporarily unavailable. Try again later; your recording is unchanged.";
+    note.textContent=error.message||"The free model may be sleeping, queued or temporarily unavailable. Your recording is unchanged; try again later.";
   }finally{
     button.dataset.busy="false";syncGenerativeButton();
   }
