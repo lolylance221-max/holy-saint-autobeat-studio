@@ -1,33 +1,57 @@
 # Holy Saint AutoBeat Studio
 
-An offline-capable, browser-first music production studio focused on recording a real vocal performance, analysing it, and building a musical arrangement around it.
+Holy Saint AutoBeat Studio is a browser-first African music production prototype. It is designed around a real vocal recording and provides a growing set of editing, arrangement and export tools.
 
-## First foundation
-- Record vocals from a microphone with browser permission.
-- Play back and download the raw vocal recording.
-- Analyse approximate tempo and pitch centre.
-- Modular audio engine for independently testable features.
-- Installable PWA shell with offline app assets.
+## Current feature set
 
-## Roadmap
-1. Recording and playback foundation.
-2. Better vocal analysis: rhythm tracking, pitch contour, key confidence and chord inference.
-3. Sample-based instruments using a properly licensed SoundFont/library.
-4. Vocal processing: denoise, EQ, compression, de-essing, pitch and timing correction.
-5. Arrangement, mixing, mastering and WAV/MP3 export.
-6. Android packaging.
-
-## Current limitations
-This first build does not yet provide note-for-note transcription, professional pitch correction, realistic sampled instruments, automatic mastering, or guaranteed professional results. Tempo and pitch estimates are approximate and must be validated against real recordings. No feature should be described as complete until implemented and tested.
+- Record a main vocal and record additional microphone takes as separate audio tracks.
+- Import additional audio tracks and position/level them independently.
+- Estimate vocal tempo, pitch centre, key and a coarse monophonic melody contour.
+- Create, trim, move and split vocal clips on the timeline.
+- Create MIDI notes in a 16-step, two-octave piano roll using sampled GeneralUser GS-derived instrument presets.
+- Generate Afrobeats, Amapiano, Highlife and African Gospel-inspired accompaniment patterns.
+- Adjust group mixer levels, mute, solo and pan.
+- Apply automatic vocal processing and experimental scale-based pitch correction.
+- Apply adjustable reverb, delay and tone controls to the accompaniment mix.
+- Save projects locally in IndexedDB and export/import ZIP backups.
+- Render WAV mixes and separate group stems; encode a 192 kbps MP3.
+- Install the web app as a PWA where supported.
+- Build a native Android debug APK through GitHub Actions.
 
 ## Run locally
+
 ```bash
 npm install
 npm run dev
 ```
+
 Microphone recording requires HTTPS or localhost.
 
-## Instrument sound credits
-The sample-instrument preview loads GeneralUser GS-derived presets through WebAudioFont by Surikov. GeneralUser GS License v2.0 permits use in software projects and commercial music creation; the original author notes some contained samples have uncertain upstream provenance. The app credits the sound bank and does not redistribute the original SF2 bank in this repository. See the [GeneralUser GS license](https://github.com/ROCKNIX/generaluser-gs/blob/main/LICENSE.txt) and [WebAudioFont project](https://github.com/surikov/webaudiofont).
+## Android APK
 
-The sample presets are downloaded on first use and cached by the browser service worker where supported. An initial internet connection is required. Verify all third-party asset terms again before any commercial distribution of the application.
+The repository includes Capacitor configuration and a manual GitHub Actions workflow:
+
+1. Open the repository's **Actions** tab.
+2. Select **Build Android APK**.
+3. Choose **Run workflow**.
+4. Download the `holy-saint-autobeat-studio-debug-apk` artifact after the workflow succeeds.
+
+The workflow creates a debug APK. A signed release APK/AAB still requires a release keystore and signing configuration. The APK has not been verified on every Android device; test it on the target phone before relying on it.
+
+## Important audio limitations
+
+- Tempo, key and melody analysis are estimates. Melody tracking is monophonic and is not full transcription or chord recognition.
+- The piano roll is a one-bar, 16-step pattern repeated through the arrangement; it is not yet a full multi-pattern MIDI editor or unrestricted piano-roll timeline.
+- Extra audio takes are separate audio tracks, but advanced per-clip fades, automation and comping are not yet provided for those tracks.
+- The instrument presets use WebAudioFont and GeneralUser GS-derived sounds. Additional GM patches are available, but this is not a premium studio sample library and the drum kit is still synthesized.
+- Automatic vocal processing and pitch correction are experimental. They can produce artifacts and should always be reviewed.
+- Reverb, delay and tone are basic mix controls, not a complete professional effects rack.
+- The automatic master is a conservative render chain, not a guarantee of commercial loudness or translation.
+- Large projects and repeated stem renders may exceed mobile browser memory. Shorter sessions are safer on phones.
+- Offline startup may work for cached assets, but the first instrument load needs an internet connection.
+
+Do not describe this prototype as a finished professional DAW until the remaining editing, automation, instrument quality, performance and device-testing work is complete.
+
+## Sound bank credits
+
+The sample-instrument engine loads GeneralUser GS-derived presets through WebAudioFont by Surikov. The app does not redistribute the original SoundFont bank in this repository. Review the [GeneralUser GS license](https://github.com/ROCKNIX/generaluser-gs/blob/main/LICENSE.txt) and [WebAudioFont project](https://github.com/surikov/webaudiofont) before distributing builds. Verify third-party asset terms again before commercial application distribution.
