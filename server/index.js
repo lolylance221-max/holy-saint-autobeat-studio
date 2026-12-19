@@ -8,6 +8,7 @@ const API_TOKEN = process.env.STUDIO_API_TOKEN || "";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const JOB_TTL_MS = 30 * 60 * 1000;
 const jobs = new Map();
+const generationUsage = new Map();
 let aceStepClientPromise = null;
 async function getAceStepClient() {
   if (!aceStepClientPromise) aceStepClientPromise = Client.connect(process.env.ACESTEP_SPACE_ID || "ACE-Music/Ace-Step-v1.5").catch(error => { aceStepClientPromise = null; throw error; });
@@ -28,7 +29,7 @@ function cors(req, res) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Music-Prompt, X-Vocal-BPM, X-Vocal-Key, X-Vocal-Duration");
     res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
   }
 }
@@ -213,6 +214,14 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { ok: true, service: "holy-saint-autobeat-bridge", activeJobs: jobs.size, configured: Boolean(API_TOKEN) });
   }
   if (req.method === "POST" && url.pathname === "/v1/generate-accompaniment") {
+    const origin = req.headers.origin;
+    if (!origin || !allowedOrigins.has(origin)) return json(res, 403, { error: "This generation endpoint only accepts requests from the Holy Saint studio." });
+    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+    const usage = generationUsage.get(ip) || { count: 0, resetAt: Date.now() + 60 * 60 * 1000 };
+    if (Date.now() > usage.resetAt) { usage.count = 0; usage.resetAt = Date.now() + 60 * 60 * 1000; }
+    if (usage.count >= 2) return json(res, 429, { error: "The free model is limited to two generation requests per hour from this connection. Please wait before trying again." });
+    usage.count++;
+    generationUsage.set(ip, usage);
     try {
       const mime = String(req.headers["content-type"] || "audio/wav").split(";")[0].toLowerCase();
       if (!mime.startsWith("audio/") && mime !== "application/octet-stream") return json(res, 415, { error: "Upload an audio recording." });
@@ -244,15 +253,16 @@ const server = http.createServer(async (req, res) => {
         if (/bpm|tempo/.test(label)) return bpm ?? p.example_input ?? p.default ?? null;
         if (/key|scale/.test(label)) return keyScale || p.example_input || p.default || "";
         if (/duration|length/.test(label)) return duration ?? p.example_input ?? p.default ?? null;
-        if (/task|mode/.test(label) && Array.isArray(p.options)) {
-          const match = p.options.find(x => /vocal.?2.?bgm|vocal.*bgm/i.test(String(x)));
+        if (/task|mode/.test(label) && Array.isArray(p.options || p.choices)) {
+          const choices = p.options || p.choices;
+          const match = choices.find(x => /vocal.?2.?bgm|vocal.*bgm/i.test(String(x)));
           if (match) return match;
         }
         if (p.example_input !== undefined) return p.example_input;
         if (p.default !== undefined) return p.default;
         if (component === "checkbox") return false;
         if (component === "number" || component === "slider") return 0;
-        if (component === "dropdown" || component === "radio") return p.options?.[0] ?? null;
+        if (component === "dropdown" || component === "radio") return p.options?.[0] ?? p.choices?.[0] ?? null;
         if (p.type === "string") return "";
         return null;
       });
