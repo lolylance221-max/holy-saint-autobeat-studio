@@ -128,13 +128,13 @@ export class GrooveEngine {
     const keys=style==="highlife"?["piano","electricPiano","guitar","cleanGuitar","bass"]:style==="gospel"?["piano","electricPiano","organ","strings","bass"]:style==="amapiano"?["piano","electricPiano","bass","synthBass"]:["piano","electricPiano","guitar","cleanGuitar","bass"];
     await Promise.all([...new Set([...keys,...extraKeys])].map(k=>this.loadPreset(k)));
   }
-  async start({bpm=112,style="afrobeats",keyRoot=0,keyMode="major",melodyNotes=[],melodyEvents=[],midiNotes=[],harmonyEnabled=false,vocalOnsets=[],durationSeconds=0,trackLevels={},trackControls={}}={}){
+  async start({bpm=112,style="afrobeats",keyRoot=0,keyMode="major",melodyNotes=[],melodyEvents=[],midiNotes=[],harmonyEnabled=false,vocalOnsets=[],durationSeconds=0,trackLevels={},trackControls={},drumPattern=null}={}){
     this.stop();
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)throw new Error("Web Audio is not supported in this browser.");
     this.ctx=new Audio();await this.ctx.resume();this.trackLevels={...trackLevels};this.trackControls={...trackControls};
     this.master=this.ctx.createGain();this.master.gain.value=.95;this.master.connect(this.ctx.destination);this.musicBus=this.ctx.createGain();this.musicBus.gain.value=.72;this.musicBus.connect(this.master);this.soloStem="all";this.setupTrackBuses(this.ctx);
-    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.melodySourceOffset=0;this.midiNotes=Array.isArray(midiNotes)?midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil(durationSeconds*this.bpm/240)):0;this.step=0;
+    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.melodySourceOffset=0;this.midiNotes=Array.isArray(midiNotes)?midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];this.drumPattern=drumPattern&&typeof drumPattern==="object"?drumPattern:null;this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil(durationSeconds*this.bpm/240)):0;this.step=0;
     try{await this.loadInstruments(style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);if(this.harmonyEnabled)await this.loadPreset("choir");}
     catch(error){this.player=null;this.presets={};this.stop();throw error;}
     // Start the arrangement clock only after every required sample has loaded.
@@ -205,7 +205,7 @@ export class GrooveEngine {
     const sourceOnsets=Array.isArray(options.vocalOnsets)?options.vocalOnsets.filter(Number.isFinite):[];
     this.vocalOnsets=sourceOnsets.flatMap(onset=>vocalClips.filter(clip=>onset>=clip.start&&onset<clip.end).map(clip=>clip.offset+onset-clip.start)).sort((x,y)=>x-y).slice(0,480);
     this.onsetCursor=0;this.songLengthBars=Math.max(1,Math.ceil(duration*this.bpm/240));this.songStartTime=.12;this.melodySourceOffset=0;this.step=0;
-    this.midiNotes=Array.isArray(options.midiNotes)?options.midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];
+    this.midiNotes=Array.isArray(options.midiNotes)?options.midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];this.drumPattern=options.drumPattern&&typeof options.drumPattern==="object"?options.drumPattern:null;
     try{
       await this.loadInstruments(this.style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);
       if(this.harmonyEnabled&&this.melodyEvents.length)await this.loadPreset("choir");
@@ -504,14 +504,15 @@ export class GrooveEngine {
       gospel:[[0,6,8,14],[0,4,8,12],[0,7,8,14],[0,6,10,12,14]]
     };
     const kicks=(patterns[this.style]||patterns.afrobeats)[bar%4];
-    if(!intro&&!outro&&kicks.includes(s))this.kick(t,(fill&&s>=12?1.1:1)*energy);
-    if(!intro&&!outro&&[4,12].includes(s))this.snare(t,.92*energy);
-    if(!intro&&!outro&&(this.style==="amapiano"||this.style==="afrobeats")){
-      if(s%2===0)this.hat(t,.022,(bar%2===0?.09:.065)*energy);
-      if((bar===1||bar===3)&&[3,11,15].includes(s))this.shaker(t,.045,.045*energy);
-    }else if(!intro&&!outro){
-      if(s%4===2)this.hat(t,.035,.055*energy);
-      if(this.style==="highlife"&&[3,7,11,15].includes(s))this.shaker(t,.025,.035*energy);
+    const rack=this.drumPattern;
+    const has=(name,defaults)=>Array.isArray(rack?.[name])?rack[name].includes(s):defaults;
+    if(!intro&&!outro&&(rack?has("kick",false):kicks.includes(s)))this.kick(t,(fill&&s>=12?1.1:1)*energy);
+    if(!intro&&!outro&&(rack?has("snare",false):[4,12].includes(s)))this.snare(t,.92*energy);
+    if(!intro&&!outro){
+      const defaultHat=(this.style==="amapiano"||this.style==="afrobeats")?s%2===0:s%4===2;
+      if(rack?has("hat",false):defaultHat)this.hat(t,rack?.hat?.includes(s)?.022:.028,(rack?.hat?.includes(s)?.075:(bar%2===0?.075:.055))*energy);
+      const defaultShaker=(this.style==="highlife"&&[3,7,11,15].includes(s))||((this.style==="amapiano"||this.style==="afrobeats")&&(bar===1||bar===3)&&[3,11,15].includes(s));
+      if(rack?has("shaker",false):defaultShaker)this.shaker(t,.04,.04*energy);
     }
     const bassMidi=this.bassNoteForBar(bar);
     if(!intro&&!outro&&(this.style==="amapiano"?[0,3,7,10,14]:[0,6,10,14]).includes(s)){
