@@ -170,6 +170,24 @@ export class GrooveEngine {
     }
     const duration=Math.max(...vocalClips.map(clip=>clip.offset+clip.end-clip.start),...audioTrackBuffers.map(track=>track.offset+track.buffer.duration)),tailSeconds=2.5;
     if(!Number.isFinite(duration)||duration<=0||duration>600)throw new Error("The vocal must be between 1 second and 10 minutes long.");
+    // Estimate vocal loudness from active 20 ms frames only, ignoring silence.
+    // This creates a sensible starting vocal level before the final bus limiter.
+    let activeEnergy=0,activeSamples=0;
+    const loudnessFrame=Math.max(1,Math.round(vocalBuffer.sampleRate*.02));
+    for(let offset=0;offset<vocalBuffer.length;offset+=loudnessFrame){
+      const end=Math.min(vocalBuffer.length,offset+loudnessFrame);
+      let energy=0,count=0;
+      for(let channel=0;channel<vocalBuffer.numberOfChannels;channel++){
+        const data=vocalBuffer.getChannelData(channel);
+        for(let i=offset;i<end;i++){energy+=data[i]*data[i];count++;}
+      }
+      const frameRms=Math.sqrt(energy/Math.max(1,count));
+      if(frameRms>.008){activeEnergy+=energy;activeSamples+=count;}
+    }
+    const activeVocalRms=Math.sqrt(activeEnergy/Math.max(1,activeSamples));
+    const autoVocalGain=activeVocalRms>.001?Math.max(.65,Math.min(1.8,.14/activeVocalRms)):1;
+    const vocalLevel=Math.max(0,Math.min(1.5,Number(options.vocalLevel)||1));
+    const beatLevel=Math.max(0,Math.min(1.5,Number(options.beatLevel)||1));
     this.ctx=new Offline(2,Math.ceil((duration+tailSeconds)*sampleRate),sampleRate);
     const ctx=this.ctx;
     this.soloStem=options.soloStem||"all";this.trackLevels={...(options.trackLevels||{})};this.trackControls={...(options.trackControls||{})};
@@ -182,7 +200,7 @@ export class GrooveEngine {
     const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=this.soloStem==="all"?-2.5:0;limiter.knee.value=0;limiter.ratio.value=this.soloStem==="all"?12:1;limiter.attack.value=.003;limiter.release.value=.12;
     if(this.soloStem!=="all"){glue.threshold.value=0;glue.ratio.value=1;}
     this.master.connect(highpass);highpass.connect(lowShelf);lowShelf.connect(mud);mud.connect(air);air.connect(glue);glue.connect(limiter);limiter.connect(ctx.destination);
-    this.musicBus=ctx.createGain();this.musicBus.gain.value=.78;this.musicBus.connect(this.master);
+    this.musicBus=ctx.createGain();this.musicBus.gain.value=.60*beatLevel;this.musicBus.connect(this.master);
     const effects=options.effects||{};
     const reverbMix=Math.max(0,Math.min(.5,Number(effects.reverb)||0));
     const delayMix=Math.max(0,Math.min(.45,Number(effects.delay)||0));
@@ -222,12 +240,12 @@ export class GrooveEngine {
         const vocalHighpass=ctx.createBiquadFilter();vocalHighpass.type="highpass";vocalHighpass.frequency.value=65;
         const vocalPresence=ctx.createBiquadFilter();vocalPresence.type="peaking";vocalPresence.frequency.value=3200;vocalPresence.Q.value=.9;vocalPresence.gain.value=.55;
         const vocalComp=ctx.createDynamicsCompressor();vocalComp.threshold.value=-20;vocalComp.knee.value=12;vocalComp.ratio.value=1.7;vocalComp.attack.value=.012;vocalComp.release.value=.18;
-        const vocalGain=ctx.createGain();vocalGain.gain.value=(this.soloStem==="all"||this.soloStem==="vocal")?.92:0;
+        const vocalGain=ctx.createGain();vocalGain.gain.value=(this.soloStem==="all"||this.soloStem==="vocal")?Math.min(2.2,autoVocalGain*.92*vocalLevel):0;
         vocal.connect(vocalHighpass);vocalHighpass.connect(vocalPresence);vocalPresence.connect(vocalComp);vocalComp.connect(vocalGain);vocalGain.connect(this.master);
         const clipDuration=clip.end-clip.start,when=this.songStartTime+clip.offset;
         const fade=Math.min(.012,clipDuration/4);
-        vocalGain.gain.setValueAtTime(0,when);vocalGain.gain.linearRampToValueAtTime((this.soloStem==="all"||this.soloStem==="vocal")?.92:0,when+fade);
-        vocalGain.gain.setValueAtTime((this.soloStem==="all"||this.soloStem==="vocal")?.92:0,when+clipDuration-fade);
+        vocalGain.gain.setValueAtTime(0,when);vocalGain.gain.linearRampToValueAtTime((this.soloStem==="all"||this.soloStem==="vocal")?Math.min(2.2,autoVocalGain*.92*vocalLevel):0,when+fade);
+        vocalGain.gain.setValueAtTime((this.soloStem==="all"||this.soloStem==="vocal")?Math.min(2.2,autoVocalGain*.92*vocalLevel):0,when+clipDuration-fade);
         vocalGain.gain.linearRampToValueAtTime(0,when+clipDuration);
         const frameSize=Math.max(1,Math.round(sampleRate*.02));
         for(let offset=Math.floor(clip.start*sampleRate);offset<Math.floor(clip.end*sampleRate);offset+=frameSize){
@@ -237,9 +255,9 @@ export class GrooveEngine {
             for(let i=offset;i<end;i++){energy+=data[i]*data[i];count++;}
           }
           const rms=Math.sqrt(energy/Math.max(1,count));
-          this.musicBus.gain.setTargetAtTime(rms>.035?.48:.78,this.songStartTime+clip.offset+(offset/sampleRate-clip.start),.055);
+          const duck=Math.max(.34,Math.min(.60,.60-Math.max(0,Math.min(1,(rms-.008)/.045))*.26));\n          this.musicBus.gain.setTargetAtTime(duck*beatLevel,this.songStartTime+clip.offset+(offset/sampleRate-clip.start),rms>.018?.035:.11);
         }
-        vocal.start(when,clip.start,clipDuration);
+        this.musicBus.gain.setTargetAtTime(.60*beatLevel,when+clipDuration,.12);\n        vocal.start(when,clip.start,clipDuration);
       }
       const sixteenth=60/this.bpm/4,totalSteps=Math.ceil(duration/sixteenth);
       for(let step=0;step<totalSteps;step++){
