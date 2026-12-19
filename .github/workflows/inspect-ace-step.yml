@@ -1,0 +1,24 @@
+name: Inspect ACE-Step Gradio API
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/inspect-ace-step.yml"
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --ignore-scripts
+      - name: Inspect public model API
+        run: |
+          node --input-type=module <<'NODE'
+          import { Client } from "@gradio/client";
+          const client = await Client.connect("ACE-Music/Ace-Step-v1.5");
+          const api = await client.view_api();
+          console.log(JSON.stringify(api, null, 2));
+          NODE
