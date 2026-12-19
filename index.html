@@ -19,7 +19,7 @@
 </section>
 <section class="analysis-card">
 <div class="section-heading"><div><p class="eyebrow">STEP 02</p><h2>Vocal analysis</h2></div><span class="status-dot" id="analysis-status">Waiting for recording</span></div>
-<button class="secondary-button full-width" id="analyse-button" disabled>Analyse my recording</button>
+<button class="secondary-button full-width" id="analyse-button" disabled>Reanalyse vocal</button>
 <div class="metrics"><div class="metric"><span>Estimated tempo</span><strong id="tempo-value">— <small>BPM</small></strong></div><div class="metric"><span>Pitch centre</span><strong id="pitch-value">—</strong></div><div class="metric"><span>Signal length</span><strong id="length-value">—</strong></div></div>
 <p class="hint" id="analysis-note">Analysis is approximate. A sung melody and full chord progression require more advanced pitch and harmonic analysis.</p>
 </section>
@@ -27,11 +27,11 @@
 <div class="section-heading"><div><p class="eyebrow">STEP 03</p><h2>African groove engine</h2></div><span class="status-dot" id="groove-status">Ready to build</span></div>
 <p class="hint">Choose your preferred African sound. Tempo analysis runs automatically after recording. The groove uses sampled melodic instruments with synthesized drum hits. Instrument files download on first use and are cached by your browser.</p>
 <label class="control-label" for="groove-style">African sound</label><select id="groove-style" class="studio-select"><option value="afrobeats">Afrobeats — bounce and percussion</option><option value="amapiano">Amapiano — log-drum-inspired bass</option><option value="highlife">Highlife — bright guitar-style rhythm</option><option value="gospel">African Gospel — full worship groove</option></select>
-<label class="control-label" for="groove-tempo">Tempo <strong id="groove-tempo-value">112 BPM</strong></label><input id="groove-tempo" class="tempo-slider" type="range" min="60" max="200" value="112"><button class="secondary-button full-width" id="tap-tempo-button">Tap along to my vocal — 4 taps</button><p class="hint" id="tap-tempo-note">Play your vocal and tap this button on each main beat. This gives us a better tempo reference than guessing from sung syllables.</p>
+<label class="control-label" for="groove-tempo">Tempo <strong id="groove-tempo-value">112 BPM</strong></label><input id="groove-tempo" class="tempo-slider" type="range" min="40" max="220" value="112" disabled>
 <div class="groove-actions"><button class="record-button" id="groove-play">▶ Play groove</button><button class="secondary-button" id="groove-stop" disabled>Stop</button></div><button class="secondary-button full-width" id="match-vocal-button">♫ Automatically build around my vocal</button>
 <p class="hint" id="groove-note">Preview a four-on-the-floor-inspired African rhythm. Tempo can be adjusted to match your song.</p>
 </section>
-<section class="next-card"><p class="eyebrow">NEXT IN THE ENGINE ROADMAP</p><h2>Build the arrangement around your performance.</h2><p>The sample-based instrument layer is an early preview. Full chord inference, vocal processing, mixing and mastering are still under development.</p></section>
+<section class="next-card"><p class="eyebrow">NEXT IN THE ENGINE ROADMAP</p><h2>Build the arrangement around your performance.</h2><p>The studio is being developed toward automatic arrangement, vocal processing, mixing and mastering. Automatic melody and chord matching are not complete yet.</p></section>
 </main>
 <footer>HOLY SAINT AUTOBEAT STUDIO <span>EARLY ENGINE BUILD · 0.3.0</span></footer>
 </div><script type="module" src="/src/main.js"></script>
