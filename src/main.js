@@ -124,25 +124,52 @@ function addAudioTrack(blob,name){
   audioTracks.push({id:"audio-"+Date.now()+"-"+audioTracks.length,name:name||("Audio track "+(audioTracks.length+1)),blob,offset:0,gain:1,pan:0});
   renderAudioTrackList();
 }
-$("ai-beat-file")?.addEventListener("change",event=>{
-  const file=event.target.files?.[0];
-  if(!file)return;
-  if(!file.type.startsWith("audio/")&&!/\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(file.name)){
-    $("ai-beat-status").textContent="Please choose an audio instrumental file.";
-    event.target.value="";
-    return;
+
+const generateAccompanimentButton=$("generate-ai-accompaniment");
+function syncGenerativeButton(){
+  if(generateAccompanimentButton)generateAccompanimentButton.disabled=!recordingBlob||generateAccompanimentButton.dataset.busy==="true";
+}
+syncGenerativeButton();
+async function generateAIBacking(){
+  if(!recordingBlob){$("ai-generation-note").textContent="Record or import your lead vocal first.";return;}
+  const button=$("generate-ai-accompaniment"),status=$("generative-status"),note=$("ai-generation-note");
+  if(!button||button.dataset.busy==="true")return;
+  button.dataset.busy="true";button.disabled=true;status.textContent="Connecting to model…";
+  note.textContent="Sending your vocal securely to the public ACE-Step model. The free GPU may take time to wake or clear its queue. Keep this page open.";
+  const prompt=$("generative-style")?.value||"Nigerian Afro-gospel instrumental accompaniment with warm piano, energetic log drums, bass and percussion.";
+  try{
+    const bridge=(window.STUDIO_BRIDGE_URL||"https://holy-saint-autobeat-bridge.onrender.com").replace(/\/$/,"");
+    const response=await fetch(bridge+"/v1/generate-accompaniment",{
+      method:"POST",
+      headers:{
+        "Content-Type":recordingBlob.type||"audio/webm",
+        "X-Music-Prompt":prompt,
+        "X-Vocal-BPM":String(lastTempo||""),
+        "X-Vocal-Key":$("key-value")?.textContent||"",
+        "X-Vocal-Duration":String(lastDurationSeconds||"")
+      },
+      body:recordingBlob
+    });
+    if(!response.ok){
+      let message="The model could not generate accompaniment.";
+      try{const data=await response.json();message=data.error||message;if(data.availableEndpoints?.length)message+=" Available model endpoints: "+data.availableEndpoints.join(", ");}catch{}
+      throw new Error(message);
+    }
+    const generatedBlob=await response.blob();
+    if(!generatedBlob.size)throw new Error("The model returned an empty audio file.");
+    addAudioTrack(generatedBlob,"ACE-Step AI accompaniment");
+    const preview=$("ai-generated-preview");
+    if(preview){if(preview.dataset.objectUrl)URL.revokeObjectURL(preview.dataset.objectUrl);const objectUrl=URL.createObjectURL(generatedBlob);preview.dataset.objectUrl=objectUrl;preview.src=objectUrl;preview.hidden=false;}
+    status.textContent="Backing track added";
+    note.textContent="ACE-Step returned an instrumental and it has been added to your arrangement. Listen to it with your vocal before exporting.";
+  }catch(error){
+    status.textContent="Generation unavailable";
+    note.textContent=error.message||"The free model may be sleeping, queued or temporarily unavailable. Try again later; your recording is unchanged.";
+  }finally{
+    button.dataset.busy="false";syncGenerativeButton();
   }
-  if(file.size>150*1024*1024){
-    $("ai-beat-status").textContent="This audio file is larger than the 150 MB import limit.";
-    event.target.value="";
-    return;
-  }
-  addAudioTrack(file,"AI-generated accompaniment · "+file.name);
-  const preview=$("ai-beat-preview");
-  if(preview){if(preview.dataset.objectUrl)URL.revokeObjectURL(preview.dataset.objectUrl);const url=URL.createObjectURL(file);preview.dataset.objectUrl=url;preview.src=url;preview.hidden=false;}
-  $("ai-beat-status").textContent="AI accompaniment added to your arrangement. It will be included in the finished mix and audio exports.";
-  event.target.value="";
-});
+}
+generateAccompanimentButton?.addEventListener("click",generateAIBacking);
 
 $("audio-track-files")?.addEventListener("change",event=>{
   for(const file of Array.from(event.target.files||[])){if(file.size<=150*1024*1024)addAudioTrack(file,file.name);}
@@ -696,7 +723,7 @@ function loadAudioFile(file){
   if(!(file.type||"").toLowerCase().startsWith("audio/")&&!audioExtensions.test(file.name||"")){$("recording-status").textContent="Unsupported file";$("record-hint").textContent="Choose an audio file such as WAV, MP3, M4A, AAC, OGG, OPUS, WEBM or FLAC.";return;}
   analysisPromise=null;
   hasAnalysis=false;lastDurationSeconds=0;clipStart=0;clipEnd=0;clipOffset=0;vocalClips=[];selectedClipId=null;audioTracks=[];renderAudioTrackList();syncTimeline();lastKeyRoot=0;lastKeyMode="major";lastMelodyMidi=[];lastMelodyEvents=[];lastVocalOnsets=[];grooveTempo.disabled=false;
-  recordingBlob=file;
+  recordingBlob=file;syncGenerativeButton();
   if(playbackUrl)URL.revokeObjectURL(playbackUrl);
   playbackUrl=URL.createObjectURL(file);playback.src=playbackUrl;playback.hidden=false;
   const name=file.name||"Imported vocal";
