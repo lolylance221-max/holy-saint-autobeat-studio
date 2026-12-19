@@ -111,7 +111,7 @@ matchButton.addEventListener("click",async()=>{
   try{
     grooveEngine.stop();playback.pause();playback.currentTime=0;
     const selectedStyle=activeStyle();
-    await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,durationSeconds:lastDurationSeconds,trackLevels:getTrackLevels()});
+    await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,durationSeconds:lastDurationSeconds,trackLevels:getTrackLevels(),trackControls:getTrackControls()});
     await playback.play();
     grooveStop.disabled=false;
     $("groove-status").textContent="Playing with your vocal";
@@ -123,7 +123,7 @@ matchButton.addEventListener("click",async()=>{
   }finally{matchButton.disabled=false;}
 });
 
-groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels()});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
+groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls()});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
 grooveStop.addEventListener("click",()=>{grooveEngine.stop();playback.pause();groovePlay.disabled=false;grooveStop.disabled=true;$("groove-status").textContent="Preview stopped";$("groove-note").textContent="Choose a style and play again. Previously loaded instrument files may be served from your browser cache."});
 
 const processButton=$("process-vocal-button"),processedPlayback=$("processed-playback"),processedDownload=$("processed-download");
@@ -188,7 +188,7 @@ mixButton.addEventListener("click",async()=>{
   try{
     const polished=await processVocal(recordingBlob);
     const selectedStyle=activeStyle();
-    const result=await grooveEngine.renderMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels()});
+    const result=await grooveEngine.renderMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls()});
     $( "mix-status" ).textContent="Offline PCM render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
@@ -220,7 +220,7 @@ stemsButton.addEventListener("click",async()=>{
   try{
     const polished=await processVocal(recordingBlob);
     const style=activeStyle();
-    const base={bpm:lastTempo,style,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels()};
+    const base={bpm:lastTempo,style,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls()};
     const names=["vocal","drums","bass","keys"];
     if(style==="afrobeats"||style==="highlife")names.push("guitar");
     if(style==="gospel")names.push("strings");
