@@ -52,3 +52,7 @@
 .record-card .record-actions{align-items:stretch}
 .record-card .record-actions .record-button{min-height:54px}
 .record-card .import-audio{margin-top:12px}
+
+/* Vocal AI Studio remains visible in the compact production workflow. */
+.studio>.analysis-card.vocal-ai-card{display:block!important;margin-top:18px}
+.vocal-ai-card audio{display:block}
