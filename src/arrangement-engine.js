@@ -27,16 +27,17 @@ const PRESETS={
   harmonica:{url:"0022_GeneralUserGS_sf2_file.js",name:"_tone_0022_GeneralUserGS_sf2_file"},
   synthStrings:{url:"0050_GeneralUserGS_sf2_file.js",name:"_tone_0050_GeneralUserGS_sf2_file"}
 };
-function encodeStudioWav(buffer) {
+function encodeStudioWav(buffer,normaliseGain=1) {
   const channels=buffer.numberOfChannels,rate=buffer.sampleRate,frames=buffer.length;
   const dataSize=frames*channels*2,array=new ArrayBuffer(44+dataSize),view=new DataView(array);
+  const channelData=Array.from({length:channels},(_,channel)=>buffer.getChannelData(channel));
   const write=(offset,value)=>{for(let i=0;i<value.length;i++)view.setUint8(offset+i,value.charCodeAt(i));};
   write(0,"RIFF");view.setUint32(4,36+dataSize,true);write(8,"WAVE");write(12,"fmt ");
   view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);
   view.setUint32(24,rate,true);view.setUint32(28,rate*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);write(36,"data");view.setUint32(40,dataSize,true);
   let offset=44;
   for(let i=0;i<frames;i++)for(let channel=0;channel<channels;channel++){
-    const sample=Math.max(-1,Math.min(1,buffer.getChannelData(channel)[i]));
+    const sample=Math.max(-1,Math.min(1,channelData[channel][i]*normaliseGain));
     view.setInt16(offset,sample<0?sample*32768:sample*32767,true);offset+=2;
   }
   return new Blob([array],{type:"audio/wav"});
@@ -213,7 +214,8 @@ export class GrooveEngine {
       try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
       finally{await decoder.close();}
     }
-    const sampleRate=32000; // Mobile-friendly render rate reduces CPU and memory versus 44.1 kHz.
+    const mobileDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"");
+    const sampleRate=mobileDevice?24000:32000; // Faster phone rendering; desktop keeps the higher sample rate.
     const requestedClips=Array.isArray(options.vocalClips)&&options.vocalClips.length?options.vocalClips:[{start:options.clipStart,end:options.clipEnd,offset:options.clipOffset}];
     const vocalClips=requestedClips.map((clip,index)=>{
       const start=Math.max(0,Math.min(vocalBuffer.duration-.05,Number(clip.start)||0));
@@ -286,6 +288,7 @@ export class GrooveEngine {
     this.onsetCursor=0;this.beatSync=estimateBeatPhase(this.vocalOnsets,this.bpm);this.beatPhase=this.beatSync.phase;this.songLengthBars=Math.max(1,Math.ceil(duration*this.bpm/240));this.songStartTime=.12;this.melodySourceOffset=0;this.step=0;
     this.midiNotes=Array.isArray(options.midiNotes)?options.midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];this.drumPattern=options.drumPattern&&typeof options.drumPattern==="object"?options.drumPattern:null;
     try{
+      options.onProgress?.("Loading instrument sounds…");
       await this.loadInstruments(this.style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);
       if(this.harmonyEnabled&&this.melodyEvents.length)await this.loadPreset("choir");
       for(const track of audioTrackBuffers){
@@ -331,20 +334,18 @@ export class GrooveEngine {
         this.step=step;
         this.playStep(step%16,eventTime,Math.floor(step/16));
       }
+      options.onProgress?.("Rendering your vocal and backing track…");
       const rendered=await ctx.startRendering();
+      options.onProgress?.("Finalising WAV export…");
       let peak=0;
       for(let channel=0;channel<rendered.numberOfChannels;channel++){
         const data=rendered.getChannelData(channel);
         for(let i=0;i<data.length;i++)peak=Math.max(peak,Math.abs(data[i]));
       }
-      if(peak>0.000001&&options.normalize!==false){
-        const gain=Math.min(2.5,Math.pow(10,-1/20)/peak);
-        for(let channel=0;channel<rendered.numberOfChannels;channel++){
-          const data=rendered.getChannelData(channel);
-          for(let i=0;i<data.length;i++)data[i]*=gain;
-        }
-      }
-      return encodeStudioWav(rendered);
+      const normaliseGain=peak>0.000001&&options.normalize!==false?Math.min(2.5,Math.pow(10,-1/20)/peak):1;
+      // Apply peak normalisation during WAV encoding instead of rewriting the
+      // entire rendered buffer first. This removes one expensive full-buffer pass.
+      return encodeStudioWav(rendered,normaliseGain);
     }finally{
       this.ctx=null;this.player=null;this.presets={};this.musicBus=null;this.trackBuses=null;this.trackPanners={};this.master=null;this.timer=null;
     }
