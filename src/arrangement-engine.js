@@ -790,10 +790,14 @@ export class GrooveEngine {
     }
     const bassMidi=this.bassNoteForBar(bar);
     const bassGrooveShift=this.generationSeed%2;
-    const bassSteps=this.style==="amapiano"?[[0,3,7,10,14],[0,2,7,11,14]][bassGrooveShift]:[[0,6,10,14],[0,5,10,13]][bassGrooveShift];
+    const generatedBassSteps=this.style==="amapiano"?[[0,3,7,10,14],[0,2,7,11,14]][bassGrooveShift]:[[0,6,10,14],[0,5,10,13]][bassGrooveShift];
+    const bassSteps=Array.isArray(custom.bassSteps)?custom.bassSteps:generatedBassSteps;
+    const bassOffsets=custom.bassOffsets&&typeof custom.bassOffsets==="object"?custom.bassOffsets:null;
     if(!intro&&!outro&&bassSteps.includes(s)){
-      const note=bassMidi+((s===10||s===14)?12:0);
-      this.sample(this.style==="amapiano"?"synthBass":"bass",note,t,.42,(this.style==="amapiano"?.46:.40)*energy);
+      const fallbackOffset=(s===10||s===14)?12:0;
+      const note=bassMidi+(bassOffsets&&Number.isFinite(Number(bassOffsets[s]))?Number(bassOffsets[s]):fallbackOffset);
+      const bassDuration=this.style==="amapiano"?.34:.42;
+      this.sample(this.style==="amapiano"?"synthBass":"bass",note,t,bassDuration,(this.style==="amapiano"?.46:.40)*energy);
     }
     if(this.style==="amapiano"&&!intro&&!outro&&[3,7,11,15].includes(s)){
       const offsets=[7,5,10,7];
