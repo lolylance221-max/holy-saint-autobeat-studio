@@ -121,6 +121,36 @@ function estimateTempo(samples, sampleRate) {
   return { bpm: chosen.bpm, confidence: Math.min(1, Math.max(0, chosen.score)) };
 }
 
+function detectVocalOnsets(samples, sampleRate) {
+  const windowSize=Math.max(128,Math.round(sampleRate*0.02));
+  const hop=Math.max(64,Math.round(sampleRate*0.01));
+  const energy=[];
+  for(let start=0;start+windowSize<=samples.length;start+=hop){
+    let sum=0;
+    for(let i=start;i<start+windowSize;i++)sum+=samples[i]*samples[i];
+    energy.push(Math.sqrt(sum/windowSize));
+  }
+  const novelty=new Float32Array(energy.length);
+  let mean=0;
+  for(let i=1;i<energy.length;i++){novelty[i]=Math.max(0,energy[i]-energy[i-1]);mean+=novelty[i];}
+  mean/=Math.max(1,novelty.length);
+  let variance=0;
+  for(const value of novelty)variance+=(value-mean)*(value-mean);
+  const threshold=mean+Math.sqrt(variance/Math.max(1,novelty.length))*0.75;
+  const onsets=[];
+  let lastTime=-1;
+  for(let i=2;i<novelty.length-2;i++){
+    const value=novelty[i];
+    if(value<threshold||value<0.0015||value<novelty[i-1]||value<novelty[i+1])continue;
+    const time=i*hop/sampleRate;
+    if(time-lastTime<0.16)continue;
+    onsets.push(Number(time.toFixed(3)));
+    lastTime=time;
+    if(onsets.length>=160)break;
+  }
+  return onsets;
+}
+
 export async function analyseAudio(blob) {
   const context = new AudioContext();
   try {
@@ -171,7 +201,7 @@ export async function analyseAudio(blob) {
       const names=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
       return names[(n%12+12)%12]+(Math.floor(n/12)-1);
     });
-    const tempoResult = estimateTempo(samples, buffer.sampleRate);
+    const tempoResult = estimateTempo(samples, buffer.sampleRate);\n    const vocalOnsets = detectVocalOnsets(samples, buffer.sampleRate);
     return {
       tempo: tempoResult.bpm,
       tempoConfidence: tempoResult.confidence,
@@ -179,7 +209,7 @@ export async function analyseAudio(blob) {
       keyName: key===null?null:keyNames[key],
       keyMode: mode,
       keyConfidence,
-      melodyNotes: melody,
+      melodyNotes: melody,\n      vocalOnsets,
       note: "Vocal note tracking and key estimation are approximate. The suggested key is inferred from the notes detected in a single vocal line; it cannot confirm the song's full chords. Tempo is estimated from vocal attacks."
     };
   } finally {
