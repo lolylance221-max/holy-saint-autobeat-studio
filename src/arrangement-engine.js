@@ -402,32 +402,49 @@ export class GrooveEngine {
     osc.start(time);osc.stop(end+release+.02);
   }
   kick(time,power=1){
-    const c=this.ctx,o=c.createOscillator(),g=c.createGain();o.type="sine";
-    o.frequency.setValueAtTime(125,time);o.frequency.exponentialRampToValueAtTime(42,time+.13);
-    g.gain.setValueAtTime(.7*power,time);g.gain.exponentialRampToValueAtTime(.001,time+.22);
-    o.connect(g);g.connect(this.trackBuses?.drums||this.musicBus||this.master);o.start(time);o.stop(time+.23);
+    const c=this.ctx,dest=this.trackBuses?.drums||this.musicBus||this.master;
+    const o=c.createOscillator(),g=c.createGain(),body=c.createBiquadFilter();
+    o.type="sine";o.frequency.setValueAtTime(148,time);o.frequency.exponentialRampToValueAtTime(43,time+.145);
+    body.type="lowpass";body.frequency.value=190;
+    g.gain.setValueAtTime(.0001,time);g.gain.exponentialRampToValueAtTime(.82*power,time+.006);g.gain.exponentialRampToValueAtTime(.0001,time+.235);
+    o.connect(body);body.connect(g);g.connect(dest);o.start(time);o.stop(time+.245);
+    const click=c.createBuffer(1,Math.floor(c.sampleRate*.018),c.sampleRate),data=click.getChannelData(0);
+    for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,3);
+    const src=c.createBufferSource(),hp=c.createBiquadFilter(),cg=c.createGain();src.buffer=click;hp.type="highpass";hp.frequency.value=2600;
+    cg.gain.setValueAtTime(.12*power,time);cg.gain.exponentialRampToValueAtTime(.0001,time+.018);
+    src.connect(hp);hp.connect(cg);cg.connect(dest);src.start(time);
   }
   snare(time,power=1){
-    const c=this.ctx;
-    const noiseLength=Math.floor(c.sampleRate*.19);
-    const buffer=c.createBuffer(1,noiseLength,c.sampleRate),data=buffer.getChannelData(0);
-    for(let i=0;i<noiseLength;i++)data[i]=(Math.random()*2-1);
-    const source=c.createBufferSource(),filter=c.createBiquadFilter(),noiseGain=c.createGain();
-    source.buffer=buffer;filter.type="bandpass";filter.frequency.value=1850;filter.Q.value=.8;
-    noiseGain.gain.setValueAtTime(.34*power,time);noiseGain.gain.exponentialRampToValueAtTime(.001,time+.17);
-    source.connect(filter);filter.connect(noiseGain);noiseGain.connect(this.trackBuses?.drums||this.musicBus);source.start(time);
-    const osc=c.createOscillator(),body=c.createGain();osc.type="triangle";osc.frequency.setValueAtTime(185,time);
-    osc.frequency.exponentialRampToValueAtTime(95,time+.075);body.gain.setValueAtTime(.20*power,time);body.gain.exponentialRampToValueAtTime(.001,time+.11);
-    osc.connect(body);body.connect(this.trackBuses?.drums||this.musicBus);osc.start(time);osc.stop(time+.12);
+    const c=this.ctx,dest=this.trackBuses?.drums||this.musicBus||this.master;
+    const n=Math.floor(c.sampleRate*.22),buffer=c.createBuffer(1,n,c.sampleRate),data=buffer.getChannelData(0);
+    for(let i=0;i<n;i++)data[i]=(Math.random()*2-1)*(i<Math.floor(c.sampleRate*.012)?1:.72);
+    const source=c.createBufferSource(),filter=c.createBiquadFilter(),noiseGain=c.createGain();source.buffer=buffer;
+    filter.type="bandpass";filter.frequency.value=2150;filter.Q.value=.72;
+    noiseGain.gain.setValueAtTime(.0001,time);noiseGain.gain.linearRampToValueAtTime(.38*power,time+.004);noiseGain.gain.exponentialRampToValueAtTime(.0001,time+.19);
+    source.connect(filter);filter.connect(noiseGain);noiseGain.connect(dest);source.start(time);
+    const osc=c.createOscillator(),body=c.createGain();osc.type="triangle";osc.frequency.setValueAtTime(205,time);osc.frequency.exponentialRampToValueAtTime(112,time+.085);
+    body.gain.setValueAtTime(.0001,time);body.gain.linearRampToValueAtTime(.22*power,time+.003);body.gain.exponentialRampToValueAtTime(.0001,time+.13);
+    osc.connect(body);body.connect(dest);osc.start(time);osc.stop(time+.14);
+    for(const offset of [.012,.026]){const clap=c.createBufferSource(),cg=c.createGain(),cf=c.createBiquadFilter();clap.buffer=buffer;cf.type="highpass";cf.frequency.value=1250;
+      cg.gain.setValueAtTime(.0001,time+offset);cg.gain.linearRampToValueAtTime(.075*power,time+offset+.002);cg.gain.exponentialRampToValueAtTime(.0001,time+offset+.075);
+      clap.connect(cf);cf.connect(cg);cg.connect(dest);clap.start(time+offset);}
   }
   hat(time,duration=.025,volume=.08){
-    const c=this.ctx,n=Math.max(1,Math.floor(c.sampleRate*duration));
-    const buffer=c.createBuffer(1,n,c.sampleRate),data=buffer.getChannelData(0);
-    for(let i=0;i<n;i++)data[i]=Math.random()*2-1;
-    const source=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain();
-    source.buffer=buffer;filter.type="highpass";filter.frequency.value=7600;
-    gain.gain.setValueAtTime(volume,time);gain.gain.exponentialRampToValueAtTime(.0001,time+duration);
-    source.connect(filter);filter.connect(gain);gain.connect(this.trackBuses?.drums||this.musicBus);source.start(time);
+    const c=this.ctx,dest=this.trackBuses?.drums||this.musicBus||this.master,n=Math.max(1,Math.floor(c.sampleRate*duration));
+    const buffer=c.createBuffer(1,n,c.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<n;i++)data[i]=(Math.random()*2-1)*(.7+.3*Math.random());
+    const source=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain();source.buffer=buffer;filter.type="highpass";filter.frequency.value=8500;filter.Q.value=.55;
+    gain.gain.setValueAtTime(.0001,time);gain.gain.linearRampToValueAtTime(volume,time+.002);gain.gain.exponentialRampToValueAtTime(.0001,time+duration);
+    source.connect(filter);filter.connect(gain);gain.connect(dest);source.start(time);
+    [1,1.47,1.91].forEach((ratio,index)=>{const osc=c.createOscillator(),og=c.createGain(),hp=c.createBiquadFilter();osc.type="square";osc.frequency.value=6100*ratio;hp.type="highpass";hp.frequency.value=5200;
+      og.gain.setValueAtTime(.0001,time);og.gain.linearRampToValueAtTime(volume*(index===0?.12:.065),time+.001);og.gain.exponentialRampToValueAtTime(.0001,time+duration*.72);
+      osc.connect(hp);hp.connect(og);og.connect(dest);osc.start(time);osc.stop(time+duration);});
+  }
+  percussion(time,pitch=1,volume=.045){
+    const c=this.ctx,dest=this.trackBuses?.drums||this.musicBus||this.master,n=Math.max(1,Math.floor(c.sampleRate*.075));
+    const buffer=c.createBuffer(1,n,c.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<n;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.2);
+    const src=c.createBufferSource(),band=c.createBiquadFilter(),gain=c.createGain();src.buffer=buffer;band.type="bandpass";band.frequency.value=950+pitch*620;band.Q.value=1.1;
+    gain.gain.setValueAtTime(.0001,time);gain.gain.linearRampToValueAtTime(volume,time+.003);gain.gain.exponentialRampToValueAtTime(.0001,time+.075);
+    src.connect(band);band.connect(gain);gain.connect(dest);src.start(time);
   }
   shaker(time,duration=.05,volume=.04){
     const c=this.ctx,n=Math.max(1,Math.floor(c.sampleRate*duration));
@@ -612,10 +629,16 @@ export class GrooveEngine {
     if(this.style==="amapiano"&&!intro&&!outro&&[0,8].includes(s)){
       chord.forEach(n=>this.sample("electricPiano",n+12,t,.8,(chorus?.17:.12)*energy));
     }
+    if(!intro&&!outro){
+      const percSteps=this.style==="highlife"?[2,6,10,14]:this.style==="gospel"?[3,7,11,15]:[2,5,9,13];
+      if(percSteps.includes(s))this.percussion(t,(bar+s)%3,.035*energy);
+      if((this.style==="afrobeats"||this.style==="highlife")&&[7,15].includes(s))this.rim(t,.028,.032*energy);
+      if(fill&&s===11)this.snare(t,.24*energy);
+    }
     if(!intro&&!outro&&fill&&[12,13,14,15].includes(s)){
-      if(s===12||s===14)this.tom(t,s===12?52:44,.09*energy);
-      else this.snare(t,.45*energy);
-      if(s===15)this.kick(t,.72*energy);
+      if(s===12||s===14)this.tom(t,s===12?54:45,.10*energy);
+      else this.snare(t,.50*energy);
+      if(s===15)this.kick(t,.78*energy);
     }
   }
 }
