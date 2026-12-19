@@ -55,3 +55,10 @@ Do not describe this prototype as a finished professional DAW until the remainin
 ## Sound bank credits
 
 The sample-instrument engine loads GeneralUser GS-derived presets through WebAudioFont by Surikov. The app does not redistribute the original SoundFont bank in this repository. Review the [GeneralUser GS license](https://github.com/ROCKNIX/generaluser-gs/blob/main/LICENSE.txt) and [WebAudioFont project](https://github.com/surikov/webaudiofont) before distributing builds. Verify third-party asset terms again before commercial application distribution.
+
+
+## Full generative music model
+
+The studio now links to the public ACE-Step 1.5 Hugging Face Space for genuine generative music tasks, including vocal-to-accompaniment workflows where available in the model UI. The workflow is: upload the same vocal in ACE-Step, choose Vocal2BGM, generate and download the backing track, then import that audio into the studio using **Import AI-generated instrumental**. The imported backing becomes a separate audio track for the studio mix and export.
+
+This is currently a manual model handoff, not a direct API integration. The public Space uses shared free ZeroGPU with daily quotas and queue availability; it is not unlimited or guaranteed to be available. The phone only provides the browser interface; generation runs remotely. The existing on-device beat engine remains available as a fallback. No generated accompaniment is claimed until the user has actually run the model and imported its output.
