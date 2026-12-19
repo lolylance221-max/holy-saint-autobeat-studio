@@ -27,7 +27,7 @@
 </section>
 <section class="analysis-card generative-ai-card">
 <div class="section-heading"><div><p class="eyebrow">FULL GENERATIVE MUSIC MODEL</p><h2>ACE-Step 1.5 · AI Music Producer</h2></div><span class="status-dot" id="generative-status">Ready</span></div>
-<p class="hint">Upload or record your lead vocal above. The studio sends that exact recording to ACE-Step's Vocal2BGM model, then imports the generated backing track into your arrangement automatically. The public free GPU can be queued, sleeping or temporarily unavailable.</p>
+<p class="hint">Upload or record your lead vocal above. The studio sends your recording to ACE-Step's source-audio Cover mode with instrumental-only instructions, then imports the generated audio into your arrangement automatically. Your original vocal remains a separate track. Important: this public Space currently exposes Cover mode, not its dedicated Complete mode. This experimental method may reinterpret parts of the source melody; it is not guaranteed to isolate a perfect backing track. Free GPU access can queue or be temporarily unavailable.</p>
 <label class="control-label" for="generative-style">Describe the production you want</label>
 <textarea id="generative-style" class="studio-textarea" rows="4">Nigerian Afro-gospel Amapiano, energetic log drums, warm gospel piano chords, deep melodic bass, strong kick and clap, bright syncopated shakers, uplifting strings and melodic fills. Build a proper instrumental intro before the lead vocal enters. Keep the lead vocal clear; instrumental backing only.</textarea>
 <button class="record-button full-width" id="generate-ai-accompaniment" type="button" disabled>✦ Generate accompaniment around my vocal</button>
