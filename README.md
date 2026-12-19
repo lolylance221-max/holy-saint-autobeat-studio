@@ -9,7 +9,7 @@ Holy Saint AutoBeat Studio is a browser-first African music production prototype
 - Estimate vocal tempo, pitch centre, key and a coarse monophonic melody contour; show basic chord suggestions inferred from the vocal notes.
 - Create, trim, move and split vocal clips on the timeline.
 - Create MIDI notes in a four-bar, two-octave piano roll; import and export standard MIDI files using sampled GeneralUser GS-derived instrument presets.
-- Generate Afrobeats, Amapiano, Highlife and African Gospel-inspired accompaniment patterns.
+- On-device AI Producer analyses vocal attack density, phrase gaps, tempo and melody range to select a style and generate a vocal-aware drum arrangement for Afrobeats, Amapiano, Highlife and African Gospel.
 - Adjust group mixer levels, mute, solo and pan.
 - Apply automatic vocal processing and experimental scale-based pitch correction.
 - Apply adjustable reverb, delay and low/mid/high EQ controls to the accompaniment mix.
@@ -38,7 +38,7 @@ The repository includes Capacitor configuration and a manual GitHub Actions work
 
 The workflow creates a debug APK. A signed release APK/AAB still requires a release keystore and signing configuration. The APK has not been verified on every Android device; test it on the target phone before relying on it.
 
-## Important audio limitations
+## AI Producer scope\n\nThe AI Producer currently uses local audio analysis and adaptive music-arrangement rules. It does not call a cloud generative model, and it does not yet compose unrestricted original audio samples or learn from listener feedback. It generates arrangement decisions and MIDI-like drum patterns using the built-in instrument engine. A cloud generative producer would require a separate model service, hosting, and possibly paid API access.\n\n## Important audio limitations
 
 - Tempo, key and melody analysis are estimates. Chord suggestions are derived from a single vocal melody and are not reliable polyphonic chord recognition.
 - The piano roll covers four bars and supports standard MIDI import/export, but it is not yet an unrestricted piano-roll timeline with arbitrary-length patterns, note resizing or full velocity editing.
