@@ -26,7 +26,7 @@ function loadScript(url){
   });
 }
 export class GrooveEngine {
-  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.keyRoot=0;this.keyMode="major";this.master=null;this.musicBus=null;this.player=null;this.presets={};}
+  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.keyRoot=0;this.keyMode="major";this.melodyNotes=[];this.master=null;this.musicBus=null;this.player=null;this.presets={};}
   async loadPreset(key){
     if(this.presets[key])return this.presets[key];
     const p=PRESETS[key];if(!p)return null;
@@ -46,13 +46,13 @@ export class GrooveEngine {
     const keys=style==="highlife"?["piano","guitar","bass"]:style==="gospel"?["piano","organ","strings","bass"]:style==="amapiano"?["piano","bass"]:["piano","guitar","bass"];
     await Promise.all(keys.map(k=>this.loadPreset(k)));
   }
-  async start({bpm=112,style="afrobeats",keyRoot=0,keyMode="major"}={}){
+  async start({bpm=112,style="afrobeats",keyRoot=0,keyMode="major",melodyNotes=[]}={}){
     this.stop();
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)throw new Error("Web Audio is not supported in this browser.");
     this.ctx=new Audio();await this.ctx.resume();
     this.master=this.ctx.createGain();this.master.gain.value=.95;this.master.connect(this.ctx.destination);this.musicBus=this.ctx.createGain();this.musicBus.gain.value=.72;this.musicBus.connect(this.master);
-    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.step=0;this.nextTime=this.ctx.currentTime+.08;
+    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.step=0;this.nextTime=this.ctx.currentTime+.08;
     try{await this.loadInstruments(style);}
     catch(error){this.player=null;this.presets={};this.stop();throw error;}
     this.timer=setInterval(()=>this.schedule(),25);
@@ -150,6 +150,16 @@ export class GrooveEngine {
   playStep(s,t,bar){
     const fill=bar===3;
     if(s===0){const chord=this.chordForBar(bar);chord.forEach(n=>this.sample("piano",n,t,1.25,this.style==="gospel"?.25:.13));}
+    // Sparse melodic responses follow the detected vocal note contour.
+    // This is a guide layer, not full polyphonic transcription.
+    if(this.melodyNotes.length && [2,6,10,14].includes(s)){
+      const phraseIndex=(bar*4+[2,6,10,14].indexOf(s))%this.melodyNotes.length;
+      const sungNote=this.melodyNotes[phraseIndex];
+      const responseNote=Math.max(48,Math.min(88,sungNote+12));
+      const instrument=this.style==="gospel"?"organ":this.style==="amapiano"?"piano":"guitar";
+      const volume=this.style==="gospel"?.12:.16;
+      this.sample(instrument,responseNote,t,.24,volume);
+    }
     const patterns={
       afrobeats:[[0,6,10,14],[0,7,10,13],[0,5,8,11,14],[0,6,9,12,15]],
       amapiano:[[0,7,10,14],[0,6,11,14],[0,5,9,12,15],[0,7,10,13]],
