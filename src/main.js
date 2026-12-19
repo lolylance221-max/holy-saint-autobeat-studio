@@ -531,7 +531,7 @@ stemsButton.addEventListener("click",async()=>{
   try{
     const polished=await processVocal(recordingBlob);
     const style=activeStyle();
-    const base={bpm:lastTempo,style,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,effects:getEffects()};
+    const base={bpm:lastTempo,style,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,effects:getEffects(),...getMasterLevels()};
     const names=["vocal","drums","bass","keys"];
     if(audioTracks.length)names.push("audio");
     if(style==="afrobeats"||style==="highlife")names.push("guitar");
