@@ -164,7 +164,7 @@ async function generateAIBacking(){
       if(id===92)return null;
       if(id===96)return "[Instrumental]";
       if(id===112)return lastTempo||0;
-      if(id===113)return $("key-value")?.textContent||"";
+      if(id===113){const key=$("key-value")?.textContent||"";return /^(Unclear|—|N\/A)$/i.test(key)?"":key;}
       if(id===114)return "4";
       if(id===115)return Math.max(10,Math.round(lastDurationSeconds||recordingBlob.duration||180));
       if(id===117)return 1;
