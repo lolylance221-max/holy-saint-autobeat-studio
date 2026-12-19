@@ -4,3 +4,5 @@
 .import-audio{display:block;text-align:center;margin-top:12px;cursor:pointer;border:1px solid #ffffff18}.import-audio:active{transform:translateY(1px)}
 
 .mixer-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}.mixer-channel{min-width:0;background:#101528;border:1px solid #ffffff12;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:12px}.mixer-channel span{font-size:11px;color:#c4c9dd;font-weight:700}.mixer-channel output{font-size:12px;color:#a99af8;font-variant-numeric:tabular-nums}.mixer-fader{width:100%;accent-color:#9b8cf7;cursor:pointer}.mixer-channel:focus-within{border-color:#9b8cf7}@media(max-width:480px){.mixer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.project-session{margin-top:20px;padding:14px;border-radius:13px;background:#101528;border:1px solid #ffffff12}.project-name{width:100%;padding:12px;border-radius:10px;border:1px solid #343b5b;background:#0c1020;color:#f3f4fb;font-size:13px}.project-actions{display:flex;gap:10px;margin-top:12px}.project-actions button{flex:1;margin:0}@media(max-width:420px){.project-actions{flex-direction:column}}
