@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101323"><meta name="description" content="Holy Saint AutoBeat Studio — record vocals and build a production workflow.">
+<link rel="manifest" href="/manifest.webmanifest"><title>Holy Saint AutoBeat Studio</title>
+</head>
+<body>
+<div id="app">
+<header class="topbar"><div class="brand-mark">HS</div><div><strong>HOLY SAINT</strong><span> AUTOBEAT STUDIO</span></div><span class="offline-pill" id="connection-status">Checking…</span></header>
+<main class="studio">
+<section class="intro"><p class="eyebrow">YOUR VOCAL. YOUR SOUND.</p><h1>Start with your voice.</h1><p class="subhead">Record a clean vocal take. The studio will inspect its rhythm and pitch as the foundation for your arrangement.</p></section>
+<section class="record-card">
+<div class="section-heading"><div><p class="eyebrow">STEP 01</p><h2>Vocal recording</h2></div><span class="status-dot" id="recording-status">Ready</span></div>
+<div class="meter"><div id="input-meter"></div></div><div class="timer" id="timer">00:00</div>
+<div class="record-actions"><button class="record-button" id="record-button"><span></span> Start recording</button><button class="secondary-button" id="stop-button" disabled>Stop</button></div>
+<p class="hint" id="record-hint">Allow microphone access when your browser asks.</p>
+<audio id="playback" controls hidden></audio><a id="download-link" class="download-link" hidden download="holy-saint-vocal-take.webm">Download vocal take</a>
+</section>
+<section class="analysis-card">
+<div class="section-heading"><div><p class="eyebrow">STEP 02</p><h2>Vocal analysis</h2></div><span class="status-dot" id="analysis-status">Waiting for recording</span></div>
+<button class="secondary-button full-width" id="analyse-button" disabled>Analyse my recording</button>
+<div class="metrics"><div class="metric"><span>Estimated tempo</span><strong id="tempo-value">— <small>BPM</small></strong></div><div class="metric"><span>Pitch centre</span><strong id="pitch-value">—</strong></div><div class="metric"><span>Signal length</span><strong id="length-value">—</strong></div></div>
+<p class="hint" id="analysis-note">Analysis is approximate. A sung melody and full chord progression require more advanced pitch and harmonic analysis.</p>
+</section>
+<section class="next-card"><p class="eyebrow">NEXT IN THE ENGINE ROADMAP</p><h2>Build the arrangement around your performance.</h2><p>Sample-based instruments, chord inference, vocal processing and mixing are being developed as separate testable engine modules. They are not presented as finished features yet.</p></section>
+</main>
+<footer>HOLY SAINT AUTOBEAT STUDIO <span>EARLY ENGINE BUILD · 0.1.0</span></footer>
+</div><script type="module" src="/src/main.js"></script>
+</body></html>
