@@ -1,5 +1,6 @@
 import "./styles.css";
 import { analyseAudio } from "./audio-analysis.js";
+import { createAIProducerPlan } from "./ai-producer.js";
 import { GrooveEngine } from "./arrangement-engine.js";
 import JSZip from "jszip";
 import { processVocal, correctVocalPitch } from "./vocal-processing.js";
@@ -443,6 +444,19 @@ const matchButton=$("match-vocal-button");
 function chooseAfricanStyle(bpm){if(bpm<90)return "gospel";if(bpm<108)return "highlife";if(bpm<138)return "amapiano";return "afrobeats";}
 function activeStyle(){return grooveStyle.value==="auto"?chooseAfricanStyle(Number(grooveTempo.value)||112):grooveStyle.value;}
 function styleLabel(style){return ({afrobeats:"Afrobeats",amapiano:"Amapiano",highlife:"Highlife",gospel:"African Gospel"})[style]||style;}
+function aiProducerPlan(){
+  return createAIProducerPlan({
+    bpm:Number(grooveTempo.value)||lastTempo,
+    preferredStyle:grooveStyle.value,
+    vocalOnsets:lastVocalOnsets,
+    melodyEvents:lastMelodyEvents,
+    duration:lastDurationSeconds
+  });
+}
+function showProducerPlan(plan){
+  const note=$("groove-note");
+  if(note)note.textContent="AI Producer chose "+styleLabel(plan.style)+" at "+plan.bpm+" BPM. It detected "+plan.phraseStarts+" phrase entrances and "+plan.vocalDensity.toFixed(1)+" vocal attacks/second, then shaped the drum density and offbeat movement to leave room for your singing.";
+}
 matchButton.addEventListener("click",async()=>{
   if(!recordingBlob){$("groove-status").textContent="Record a vocal first";$("groove-note").textContent="Record your singing, then analyse it before matching the groove.";return;}
   if(!hasAnalysis){$("groove-status").textContent="Analysing your vocal…";await runAnalysis();if(!hasAnalysis){$("groove-status").textContent="Could not find a clear pulse";$("groove-note").textContent="This recording has no reliable automatic tempo estimate. Try a vocal take with a clearer rhythmic pulse.";return;}}
@@ -451,8 +465,9 @@ matchButton.addEventListener("click",async()=>{
   $("groove-note").textContent="Loading the selected African instruments at your analysed tempo.";
   try{
     grooveEngine.stop();playback.pause();playback.currentTime=0;
-    const selectedStyle=activeStyle();
-    await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,midiNotes:midiSequencer.getNotes(),harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,durationSeconds:lastDurationSeconds,drumPattern:getDrumPattern(),trackLevels:getTrackLevels(),trackControls:getTrackControls()});
+    const producer=aiProducerPlan(),selectedStyle=producer.style;
+    showProducerPlan(producer);
+    await grooveEngine.start({bpm:producer.bpm,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,midiNotes:midiSequencer.getNotes(),harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,durationSeconds:lastDurationSeconds,drumPattern:producer.drumPattern,trackLevels:getTrackLevels(),trackControls:getTrackControls()});
     await playback.play();
     grooveStop.disabled=false;
     $("groove-status").textContent="Playing with your vocal";
@@ -562,8 +577,9 @@ mixButton.addEventListener("click",async()=>{
   try{
     // renderMix already applies vocal EQ, compression, loudness matching and ducking.
     // Pass the original take directly to avoid a costly extra offline vocal render.
-    const selectedStyle=activeStyle();
-    const result=await grooveEngine.renderMix(recordingBlob,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),drumPattern:getDrumPattern(),audioTracks,decodedVocalBuffer,effects:getEffects(),...getMasterLevels(),onProgress:stage=>{$("mix-status").textContent=stage;$("mix-note").textContent="Your vocal and backing arrangement are being processed. Please keep this page open.";}});
+    const producer=aiProducerPlan(),selectedStyle=producer.style;
+    $("mix-note").textContent="AI Producer selected "+styleLabel(selectedStyle)+", designed a vocal-aware drum pattern and is arranging the bass, keys and percussion around your phrasing.";
+    const result=await grooveEngine.renderMix(recordingBlob,{bpm:producer.bpm,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),drumPattern:producer.drumPattern,audioTracks,decodedVocalBuffer,effects:getEffects(),...getMasterLevels(),onProgress:stage=>{$("mix-status").textContent=stage;$("mix-note").textContent="AI Producer is arranging and mixing your vocal. Please keep this page open.";}});
     $( "mix-status" ).textContent="Audio render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
@@ -596,8 +612,8 @@ stemsButton.addEventListener("click",async()=>{
   $("mix-note").textContent="The studio is rendering each part separately. This can take several minutes on a phone. Keep this page open.";
   try{
     const polished=await processVocal(recordingBlob);
-    const style=activeStyle();
-    const base={bpm:lastTempo,style,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,effects:getEffects(),...getMasterLevels()};
+    const producer=aiProducerPlan(),style=producer.style;
+    const base={bpm:producer.bpm,style,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),drumPattern:producer.drumPattern,audioTracks,effects:getEffects(),...getMasterLevels()};
     const names=["vocal","drums","bass","keys"];
     if(audioTracks.length)names.push("audio");
     if(style==="afrobeats"||style==="highlife")names.push("guitar");
