@@ -421,12 +421,10 @@ export class GrooveEngine {
     // Duck the accompaniment slightly under strong vocal phrases.
     if(this.musicBus){
       const bus=this.musicBus.gain;
-      const startAt=ctx.currentTime+0.12;
-      bus.cancelScheduledValues(startAt);
-      bus.setValueAtTime(0.72,startAt);
       const sampleRate=vocalBuffer.sampleRate;
       const frameSize=Math.max(1,Math.round(sampleRate*0.20));
       const mono=Array.from({length:vocalBuffer.numberOfChannels},(_,i)=>vocalBuffer.getChannelData(i));
+      const envelope=[];
       for(let offset=0;offset<vocalBuffer.length;offset+=frameSize){
         const end=Math.min(vocalBuffer.length,offset+frameSize);
         let energy=0,count=0;
@@ -434,8 +432,12 @@ export class GrooveEngine {
           for(let i=offset;i<end;i++){const value=mono[channel][i];energy+=value*value;count++;}
         }
         const rms=Math.sqrt(energy/Math.max(1,count));
-        bus.setTargetAtTime(rms>0.035?0.43:0.72,startAt+offset/sampleRate,0.045);
+        envelope.push({time:offset/sampleRate,value:rms>0.035?0.43:0.72});
       }
+      const duckStartAt=ctx.currentTime+0.12;
+      bus.cancelScheduledValues(duckStartAt);
+      bus.setValueAtTime(0.72,duckStartAt);
+      for(const point of envelope)bus.setTargetAtTime(point.value,duckStartAt+point.time,0.045);
     }
     const mime=["audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t));
     const recorder=new MediaRecorder(capture.stream,mime?{mimeType:mime}:undefined);
