@@ -20,8 +20,8 @@
 <section class="analysis-card">
 <div class="section-heading"><div><p class="eyebrow">STEP 02</p><h2>Vocal analysis</h2></div><span class="status-dot" id="analysis-status">Waiting for recording</span></div>
 <button class="secondary-button full-width" id="analyse-button" disabled>Reanalyse vocal</button>
-<div class="metrics"><div class="metric"><span>Estimated tempo</span><strong id="tempo-value">— <small>BPM</small></strong></div><div class="metric"><span>Pitch centre</span><strong id="pitch-value">—</strong></div><div class="metric"><span>Signal length</span><strong id="length-value">—</strong></div></div>
-<p class="hint" id="analysis-note">Analysis is approximate. A sung melody and full chord progression require more advanced pitch and harmonic analysis.</p>
+<div class="metrics"><div class="metric"><span>Estimated tempo</span><strong id="tempo-value">— <small>BPM</small></strong></div><div class="metric"><span>Pitch centre</span><strong id="pitch-value">—</strong></div><div class="metric"><span>Estimated key</span><strong id="key-value">—</strong></div><div class="metric"><span>Signal length</span><strong id="length-value">—</strong></div></div>
+<p class="hint" id="analysis-note">The studio estimates notes and key from your vocal. Chords are suggested from the estimated key, not directly confirmed from the vocal alone.</p><p class="hint" id="melody-value">Melody notes will appear here after analysis.</p>
 </section>
 <section class="arrangement-card">
 <div class="section-heading"><div><p class="eyebrow">STEP 03</p><h2>African groove engine</h2></div><span class="status-dot" id="groove-status">Ready to build</span></div>
@@ -31,7 +31,7 @@
 <div class="groove-actions"><button class="record-button" id="groove-play">▶ Play groove</button><button class="secondary-button" id="groove-stop" disabled>Stop</button></div><button class="secondary-button full-width" id="match-vocal-button">♫ Automatically build around my vocal</button>
 <p class="hint" id="groove-note">Preview a four-on-the-floor-inspired African rhythm. Tempo can be adjusted to match your song.</p>
 </section>
-<section class="next-card"><p class="eyebrow">NEXT IN THE ENGINE ROADMAP</p><h2>Build the arrangement around your performance.</h2><p>The studio is being developed toward automatic arrangement, vocal processing, mixing and mastering. Automatic melody and chord matching are not complete yet.</p></section>
+<section class="next-card"><p class="eyebrow">NEXT IN THE ENGINE ROADMAP</p><h2>Build the arrangement around your performance.</h2><p>The studio estimates your vocal melody and key, then uses a suggested chord progression to shape the accompaniment. Full polyphonic chord recognition, vocal correction, mixing and mastering are still in development.</p></section>
 </main>
 <footer>HOLY SAINT AUTOBEAT STUDIO <span>EARLY ENGINE BUILD · 0.3.0</span></footer>
 </div><script type="module" src="/src/main.js"></script>
