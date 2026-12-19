@@ -60,11 +60,21 @@ export function createAIProducerPlan({bpm=112,preferredStyle="auto",vocalOnsets=
       }
     }
   }
+  // Compose a bass phrase as well as the drum groove. The phrase changes with
+  // vocal density so the low end supports the singer instead of crowding syllables.
+  let bassSteps=style==="amapiano"?[0,3,7,10,14]:style==="highlife"?[0,8]:[0,6,10,14];
+  if(vocalDensity>3.2)bassSteps=style==="amapiano"?[0,7,14]:[0,8,14];
+  else if(vocalDensity<1.25)bassSteps=uniqueSorted([...bassSteps,style==="amapiano"?11:13]);
+  const bassOffsets=style==="amapiano"
+    ?{0:0,3:7,7:5,10:12,11:10,14:7}
+    :{0:0,6:7,8:5,10:12,13:10,14:7};
   const drumPattern={
     kick:uniqueSorted(kick),
     snare:uniqueSorted(snare),
     hat:uniqueSorted(hat),
-    shaker:uniqueSorted(shaker)
+    shaker:uniqueSorted(shaker),
+    bassSteps:uniqueSorted(bassSteps),
+    bassOffsets
   };
   return {
     style,bpm:tempo,drumPattern,
