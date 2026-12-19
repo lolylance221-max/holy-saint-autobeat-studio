@@ -183,14 +183,14 @@ const server = http.createServer(async (req, res) => {
       const refs = body.openaiFileIdRefs;
       if (!Array.isArray(refs) || refs.length !== 1) return json(res, 400, { error: "Attach exactly one vocal audio file and try again." });
       const ref = refs[0];
-      if (!ref || typeof ref !== "object" || typeof ref.download_link !== "string") {
+      const downloadLink = ref && (ref.download_link || ref.download_url);\n      if (!ref || typeof ref !== "object" || typeof downloadLink !== "string") {
         return json(res, 400, { error: "ChatGPT did not provide a downloadable audio attachment. Attach the recording directly to your message." });
       }
       const mime = String(ref.mime_type || "").toLowerCase();
-      const name = cleanName(ref.name || "chatgpt-vocal-audio");
+      const name = cleanName(ref.name || ref.file_name || "chatgpt-vocal-audio");
       const audioExtension = /\.(wav|mp3|m4a|aac|ogg|oga|opus|webm|flac)$/i.test(name);
       if (!mime.startsWith("audio/") && !audioExtension) return json(res, 400, { error: "The attachment must be an audio recording (WAV, MP3, M4A, AAC, OGG, OPUS, WEBM or FLAC)." });
-      const audio = await fetchOpenAIFile(ref.download_link);
+      const audio = await fetchOpenAIFile(downloadLink);
       if (!audio.length) return json(res, 400, { error: "The attached audio file is empty." });
       const id = randomUUID();
       const token = randomBytes(32).toString("hex");
