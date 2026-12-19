@@ -1,0 +1,9 @@
+{
+  "appId": "com.holysaint.autobeatstudio",
+  "appName": "Holy Saint AutoBeat Studio",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
