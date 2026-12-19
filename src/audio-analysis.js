@@ -68,45 +68,57 @@ function pitchName(frequency) {
 }
 
 function estimateTempo(samples, sampleRate) {
-  const windowSize = 1024;
+  // Short-time energy envelope. Vocal attacks and consonants provide pulse clues,
+  // but free-time singing may not contain a reliable beat.
+  const windowSize = 2048;
   const hop = 512;
   const envelope = [];
-
   for (let start = 0; start + windowSize <= samples.length; start += hop) {
     let energy = 0;
     for (let i = start; i < start + windowSize; i++) energy += samples[i] * samples[i];
     envelope.push(Math.sqrt(energy / windowSize));
   }
-  if (envelope.length < 40) return null;
+  if (envelope.length < 60) return { bpm: null, confidence: 0 };
 
-  // Positive energy changes approximate note/onset attacks.
-  const onset = envelope.map((value, index) => {
-    const previous = envelope[Math.max(0, index - 1)];
-    return Math.max(0, value - previous);
-  });
-  const mean = onset.reduce((sum, value) => sum + value, 0) / onset.length;
-  for (let i = 0; i < onset.length; i++) onset[i] -= mean;
+  // Positive energy changes form a simple onset-strength curve.
+  const onset = new Float32Array(envelope.length);
+  let mean = 0;
+  for (let i = 1; i < envelope.length; i++) {
+    onset[i] = Math.max(0, envelope[i] - envelope[i - 1]);
+    mean += onset[i];
+  }
+  mean /= onset.length;
+  for (let i = 0; i < onset.length; i++) onset[i] = Math.max(0, onset[i] - mean * 0.65);
 
   const frameRate = sampleRate / hop;
-  let best = { bpm: null, score: -Infinity };
-  for (let bpm = 60; bpm <= 180; bpm++) {
+  const candidates = [];
+  for (let bpm = 40; bpm <= 220; bpm++) {
     const lag = Math.round((frameRate * 60) / bpm);
     if (lag < 2 || lag >= onset.length / 2) continue;
-
-    let cross = 0;
-    let energyA = 0;
-    let energyB = 0;
+    let cross = 0, aa = 0, bb = 0;
     for (let i = lag; i < onset.length; i++) {
-      const a = onset[i];
-      const b = onset[i - lag];
-      cross += a * b;
-      energyA += a * a;
-      energyB += b * b;
+      const x = onset[i], y = onset[i - lag];
+      cross += x * y; aa += x * x; bb += y * y;
     }
-    const score = cross / Math.sqrt((energyA * energyB) || 1);
-    if (score > best.score) best = { bpm, score };
+    const score = cross / Math.sqrt((aa * bb) || 1);
+    candidates.push({ bpm, score });
   }
-  return best.score > 0.08 ? best.bpm : null;
+  candidates.sort((x, y) => y.score - x.score);
+  if (!candidates.length || candidates[0].score < 0.10) return { bpm: null, confidence: 0 };
+
+  // Prefer a musically plausible pulse when half/double-time candidates are close.
+  const best = candidates[0];
+  const related = candidates.filter(c =>
+    Math.abs(c.bpm - best.bpm * 2) <= 3 ||
+    Math.abs(c.bpm * 2 - best.bpm) <= 3 ||
+    Math.abs(c.bpm - best.bpm / 2) <= 3
+  );
+  let chosen = best;
+  for (const c of related) {
+    const plausible = c.bpm >= 70 && c.bpm <= 160;
+    if (plausible && c.score >= best.score * 0.82 && c.score > chosen.score * 0.82) chosen = c;
+  }
+  return { bpm: chosen.bpm, confidence: Math.min(1, Math.max(0, chosen.score)) };
 }
 
 export async function analyseAudio(blob) {
@@ -126,9 +138,9 @@ export async function analyseAudio(blob) {
 
     const pitchCentre = median(pitches);
     return {
-      tempo: estimateTempo(samples, buffer.sampleRate),
+      ...(() => { const tempoResult = estimateTempo(samples, buffer.sampleRate); return { tempo: tempoResult.bpm, tempoConfidence: tempoResult.confidence }; })(),
       pitchName: pitchName(pitchCentre),
-      note: "Improved preliminary estimates. Pitch centre is not melody transcription or key/chord detection. Tempo may still be inaccurate for free-time singing or strong syncopation."
+      note: "Improved preliminary estimates. Pitch centre is not melody transcription or key/chord detection. Tempo is estimated automatically from vocal attacks. Free-time singing or unclear pulse can still make the estimate uncertain."
     };
   } finally {
     await context.close();
