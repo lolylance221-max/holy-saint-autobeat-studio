@@ -29,3 +29,14 @@
 @media(min-width:600px){.audio-track-row{grid-template-columns:1.4fr 1fr 1fr auto}.audio-track-row strong{grid-column:auto}.audio-track-row button{grid-column:auto}}
 
 .subsection-title{font-size:14px;color:#d9dcf2;margin:20px 0 6px}.timeline-card #multitrack-timeline{display:block;width:100%;height:auto;margin:12px 0;border:1px solid #343b5b;border-radius:12px;background:#101528;cursor:pointer;touch-action:pan-y}.analysis-card #midi-roll{display:block;width:100%;height:auto;margin:14px 0;border:1px solid #343b5b;border-radius:10px;touch-action:pan-y}
+
+.channel-rack{display:grid;gap:8px;margin-top:16px;overflow-x:auto}
+.rack-row{display:grid;grid-template-columns:76px repeat(16,minmax(20px,1fr));gap:4px;align-items:center;min-width:470px}
+.rack-name{font-size:10px;font-weight:800;color:#cbd1e8}
+.rack-step{height:34px;min-width:0;border:1px solid #3a4264;border-radius:6px;background:#202741;color:#8e98b8;font-size:9px;font-weight:800;padding:0}
+.rack-step.beat{border-color:#665c94}
+.rack-step.active{background:#8b7cf6;border-color:#c0b7ff;color:#fff;box-shadow:0 0 10px #8b7cf655}
+.rack-step:nth-child(5n){margin-right:3px}
+.rack-toolbar{display:flex;gap:8px;margin-top:14px}
+.rack-toolbar button{flex:1}
+@media(max-width:480px){.rack-row{grid-template-columns:64px repeat(16,minmax(19px,1fr));gap:3px;min-width:420px}.rack-step{height:31px}.rack-name{font-size:9px}}
