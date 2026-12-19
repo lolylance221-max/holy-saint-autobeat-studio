@@ -13,6 +13,28 @@ window.addEventListener("online",updateConnectionStatus);
 window.addEventListener("offline",updateConnectionStatus);
 let recorder,stream,chunks=[],audioContext,analyser,meterFrame,timerFrame,startedAt,recordingBlob,playbackUrl,lastTempo=112,lastDurationSeconds=0,hasAnalysis=false,lastKeyRoot=0,lastKeyMode="major",lastMelodyMidi=[],lastMelodyEvents=[],lastVocalOnsets=[];
 let clipStart=0,clipEnd=0,clipOffset=0,waveformPeaks=null,timelinePlayhead=null;
+let vocalClips=[],selectedClipId=null,nextClipNumber=1;
+function selectedClip(){return vocalClips.find(clip=>clip.id===selectedClipId)||vocalClips[0]||null;}
+function syncSelectedClip(){
+  const clip=selectedClip();if(!clip)return;
+  selectedClipId=clip.id;clipStart=clip.start;clipEnd=clip.end;clipOffset=clip.offset;
+}
+function refreshClipList(){
+  const host=$("clip-list");if(!host)return;
+  host.innerHTML="";
+  vocalClips.forEach((clip,index)=>{
+    const button=document.createElement("button");button.type="button";button.className="clip-chip"+(clip.id===selectedClipId?" active":"");
+    button.textContent="Clip "+(index+1)+" · "+clip.start.toFixed(2)+"–"+clip.end.toFixed(2)+"s · at "+clip.offset.toFixed(2)+"s";
+    button.addEventListener("click",()=>{selectedClipId=clip.id;syncSelectedClip();syncTimeline();});
+    host.appendChild(button);
+  });
+}
+function setInitialClip(duration){
+  vocalClips=[{id:"clip-"+(nextClipNumber++),start:0,end:duration,offset:0}];selectedClipId=vocalClips[0].id;syncSelectedClip();refreshClipList();
+}
+function exportClipList(){
+  return vocalClips.map(clip=>({id:clip.id,start:clip.start,end:clip.end,offset:clip.offset}));
+}
 const grooveEngine=new GrooveEngine();
 const recordButton=$("record-button"),stopButton=$("stop-button"),analyseButton=$("analyse-button"),playback=$("playback");
 function noteLabelToMidi(label){const match=/^([A-G])([#♯]?)(-?\d+)$/.exec(label);if(!match)return null;const semitones={C:0,D:2,E:4,F:5,G:7,A:9,B:11};return (Number(match[3])+1)*12+semitones[match[1]]+(match[2]?1:0);}
@@ -22,23 +44,31 @@ function monitorInput(){if(!analyser)return;const data=new Uint8Array(analyser.f
 async function startRecording(){hasAnalysis=false;lastKeyRoot=0;lastKeyMode="major";lastMelodyMidi=[];lastMelodyEvents=[];lastVocalOnsets=[];lastDurationSeconds=0;grooveTempo.disabled=true;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});audioContext=new AudioContext();const source=audioContext.createMediaStreamSource(stream);analyser=audioContext.createAnalyser();analyser.fftSize=1024;source.connect(analyser);const mimeType=["audio/webm;codecs=opus","audio/webm","audio/mp4"].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mimeType?{mimeType}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=finishRecording;recorder.start(250);startedAt=Date.now();updateTimer();monitorInput();recordButton.disabled=true;recordButton.classList.add("recording");recordButton.innerHTML="<span></span> Recording…";stopButton.disabled=false;analyseButton.disabled=true;$("recording-status").textContent="Recording";$("record-hint").textContent="Sing naturally. Keep a steady distance from your microphone."}catch(e){$("recording-status").textContent="Microphone unavailable";$("record-hint").textContent=e.message||"Check browser microphone permissions."}}
 function finishRecording(){recordingBlob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});if(playbackUrl)URL.revokeObjectURL(playbackUrl);playbackUrl=URL.createObjectURL(recordingBlob);playback.src=playbackUrl;playback.hidden=false;const ext=recordingBlob.type.includes("mp4")?"m4a":"webm";$("download-link").href=playbackUrl;$("download-link").download="holy-saint-vocal-take."+ext;$("download-link").hidden=false;analyseButton.disabled=false;$("length-value").textContent=formatTime((Date.now()-startedAt)/1000);$("recording-status").textContent="Take ready — analysing automatically";$("record-hint").textContent="Your vocal is being analysed automatically. You can build the accompaniment when analysis finishes.";recordButton.disabled=false;recordButton.classList.remove("recording");recordButton.innerHTML="<span></span> Record again";stopButton.disabled=true;$("input-meter").style.width="0";cancelAnimationFrame(meterFrame);cancelAnimationFrame(timerFrame);stream?.getTracks().forEach(t=>t.stop());audioContext?.close();runAnalysis()}
 function stopRecording(){if(recorder?.state==="recording")recorder.stop()}
-async function runAnalysis(){if(!recordingBlob)return;analyseButton.disabled=true;$("analysis-status").textContent="Analysing…";try{const r=await analyseAudio(recordingBlob);$("tempo-value").innerHTML=r.tempo?r.tempo+" <small>BPM</small>":"Unclear";if(r.tempo){lastTempo=r.tempo;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}else{lastTempo=112;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}grooveTempo.disabled=false;$("pitch-value").textContent=r.pitchName||"Unclear";$("key-value").textContent=r.keyName?(r.keyName+" "+(r.keyMode==="minor"?"minor":"major")):"Unclear";if(r.keyName){const roots=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];lastKeyRoot=roots.indexOf(r.keyName);lastKeyMode=r.keyMode||"major";}lastDurationSeconds=Number(r.duration)||0;await loadWaveform(recordingBlob);if(!clipEnd){clipStart=0;clipEnd=lastDurationSeconds;}else{clipStart=Math.min(clipStart,Math.max(0,lastDurationSeconds-.1));clipEnd=Math.max(clipStart+.1,Math.min(clipEnd,lastDurationSeconds));}syncTimeline();lastMelodyMidi=(r.melodyNotes||[]).map(noteLabelToMidi).filter(Number.isFinite).slice(0,48);lastMelodyEvents=Array.isArray(r.melodyEvents)?r.melodyEvents:[];lastVocalOnsets=Array.isArray(r.vocalOnsets)?r.vocalOnsets:[];const melodyText=(r.melodyNotes||[]).slice(0,24).join(" · ");$("melody-value").textContent=melodyText?"Detected vocal notes (approx.): "+melodyText:"The melody could not be tracked clearly in this take."; $("analysis-status").textContent="Analysis complete";$("analysis-note").textContent=r.note+(r.keyName?" Estimated-key confidence: "+Math.round((r.keyConfidence||0)*100)+"%.":"")+(r.tempo? (r.tempoConfidence<0.18?" The tempo confidence is low, so the beat may need a later correction.":""):" No clear pulse was detected, so the studio will use a 112 BPM starting tempo.")}catch(e){$("analysis-status").textContent="Analysis failed";$("analysis-note").textContent=e.message||"Could not analyse this recording."}finally{analyseButton.disabled=false}}
+async function runAnalysis(){if(!recordingBlob)return;analyseButton.disabled=true;$("analysis-status").textContent="Analysing…";try{const r=await analyseAudio(recordingBlob);$("tempo-value").innerHTML=r.tempo?r.tempo+" <small>BPM</small>":"Unclear";if(r.tempo){lastTempo=r.tempo;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}else{lastTempo=112;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}grooveTempo.disabled=false;$("pitch-value").textContent=r.pitchName||"Unclear";$("key-value").textContent=r.keyName?(r.keyName+" "+(r.keyMode==="minor"?"minor":"major")):"Unclear";if(r.keyName){const roots=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];lastKeyRoot=roots.indexOf(r.keyName);lastKeyMode=r.keyMode||"major";}lastDurationSeconds=Number(r.duration)||0;await loadWaveform(recordingBlob);if(!vocalClips.length)setInitialClip(lastDurationSeconds);else{vocalClips=vocalClips.map(c=>({...c,start:Math.min(c.start,Math.max(0,lastDurationSeconds-.1)),end:Math.max(c.start+.1,Math.min(c.end,lastDurationSeconds))}));syncSelectedClip();}syncTimeline();lastMelodyMidi=(r.melodyNotes||[]).map(noteLabelToMidi).filter(Number.isFinite).slice(0,48);lastMelodyEvents=Array.isArray(r.melodyEvents)?r.melodyEvents:[];lastVocalOnsets=Array.isArray(r.vocalOnsets)?r.vocalOnsets:[];const melodyText=(r.melodyNotes||[]).slice(0,24).join(" · ");$("melody-value").textContent=melodyText?"Detected vocal notes (approx.): "+melodyText:"The melody could not be tracked clearly in this take."; $("analysis-status").textContent="Analysis complete";$("analysis-note").textContent=r.note+(r.keyName?" Estimated-key confidence: "+Math.round((r.keyConfidence||0)*100)+"%.":"")+(r.tempo? (r.tempoConfidence<0.18?" The tempo confidence is low, so the beat may need a later correction.":""):" No clear pulse was detected, so the studio will use a 112 BPM starting tempo.")}catch(e){$("analysis-status").textContent="Analysis failed";$("analysis-note").textContent=e.message||"Could not analyse this recording."}finally{analyseButton.disabled=false}}
 
 
 const trimIn=$("clip-trim-in"),trimOut=$("clip-trim-out"),clipMove=$("clip-move");
 const timelineCanvas=$("timeline-waveform");
-if(timelineCanvas){timelineCanvas.addEventListener("click",event=>{if(!recordingBlob||!lastDurationSeconds)return;const rect=timelineCanvas.getBoundingClientRect(),ratio=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),songTime=ratio*Math.max(1,lastDurationSeconds);const sourceTime=Math.max(clipStart,Math.min(clipEnd||lastDurationSeconds,clipStart+songTime-clipOffset));playback.currentTime=sourceTime;timelinePlayhead=clipOffset+(sourceTime-clipStart);drawTimeline();});}
+if(timelineCanvas){timelineCanvas.addEventListener("click",event=>{
+  if(!recordingBlob||!lastDurationSeconds)return;
+  const rect=timelineCanvas.getBoundingClientRect(),ratio=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),songTime=ratio*Math.max(1,lastDurationSeconds,...vocalClips.map(c=>c.offset+c.end-c.start));
+  timelinePlayhead=songTime;
+  const hit=vocalClips.find(c=>songTime>=c.offset&&songTime<=c.offset+c.end-c.start);
+  if(hit){selectedClipId=hit.id;syncSelectedClip();playback.currentTime=hit.start+(songTime-hit.offset);syncTimeline();}
+  else drawTimeline();
+});}
 playback.addEventListener("timeupdate",()=>{if(!recordingBlob||!Number.isFinite(playback.currentTime))return;timelinePlayhead=clipOffset+(playback.currentTime-clipStart);drawTimeline();});
 playback.addEventListener("ended",()=>{timelinePlayhead=null;drawTimeline();});
 function syncTimeline(){
-  const duration=Math.max(1,lastDurationSeconds||0);
+  const duration=Math.max(1,lastDurationSeconds||0),clip=selectedClip();
+  if(clip){syncSelectedClip();}
   if(trimIn){trimIn.max=Math.max(0,duration-.1);trimIn.value=Math.min(clipStart,Number(trimIn.max));}
   if(trimOut){trimOut.min=trimIn?.value||0;trimOut.max=duration;trimOut.value=Math.max(Number(trimOut.min)+.1,Math.min(clipEnd||duration,duration));}
-  if(clipMove){clipMove.max=Math.min(30,Math.max(0,duration));clipMove.value=clipOffset;}
-  if($("clip-range-label"))$("clip-range-label").textContent=(clipStart.toFixed(2)+"s – "+(clipEnd||duration).toFixed(2)+"s · starts at "+clipOffset.toFixed(2)+"s");
+  if(clipMove){clipMove.max=Math.min(300,Math.max(30,duration*2));clipMove.value=clipOffset;}
+  if($("clip-range-label"))$("clip-range-label").textContent=clip?vocalClips.length+" clip(s) · selected "+clip.start.toFixed(2)+"–"+clip.end.toFixed(2)+"s · timeline "+clip.offset.toFixed(2)+"s":"No clips";
   if($("clip-in-value"))$("clip-in-value").textContent=clipStart.toFixed(2)+"s";
   if($("clip-out-value"))$("clip-out-value").textContent=(clipEnd||duration).toFixed(2)+"s";
-  drawTimeline();
+  refreshClipList();drawTimeline();
 }
 async function loadWaveform(blob){
   waveformPeaks=null;drawTimeline();
@@ -65,37 +95,47 @@ function drawTimeline(){
   const canvas=$("timeline-waveform");if(!canvas)return;
   const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
   ctx.fillStyle="#101528";ctx.fillRect(0,0,w,h);
-  const duration=Math.max(1,lastDurationSeconds||0),sourceEnd=clipEnd||duration;
-  const left=Math.max(0,clipOffset/duration*w),right=Math.min(w,(clipOffset+sourceEnd-clipStart)/duration*w);
-  const clipWidth=Math.max(0,right-left);
-  ctx.fillStyle="#6d5ce7";ctx.fillRect(left,12,clipWidth,h-24);
-  ctx.strokeStyle="#c5bbff";ctx.lineWidth=1;
+  const duration=Math.max(1,lastDurationSeconds||0,...vocalClips.map(c=>c.offset+c.end-c.start));
+  ctx.strokeStyle="#343b5b";ctx.lineWidth=1;
   for(let x=0;x<w;x+=w/8){ctx.beginPath();ctx.moveTo(x,8);ctx.lineTo(x,h-8);ctx.stroke();}
-  if(waveformPeaks&&clipWidth>0){
-    ctx.save();ctx.beginPath();ctx.rect(left,12,clipWidth,h-24);ctx.clip();
-    ctx.strokeStyle="#f0edff";ctx.lineWidth=1;
-    const mid=h/2,amp=h*.39,sourceSpan=Math.max(.01,sourceEnd-clipStart);
-    for(let x=Math.floor(left);x<Math.ceil(right);x++){
-      const progress=Math.max(0,Math.min(1,(x-left)/Math.max(1,clipWidth)));
-      const sourceTime=clipStart+progress*sourceSpan;
-      const index=Math.min(waveformPeaks.length-1,Math.floor(sourceTime/duration*waveformPeaks.length));
-      const peak=waveformPeaks[index]||0,bar=Math.max(1,peak*amp);
-      ctx.beginPath();ctx.moveTo(x,mid-bar);ctx.lineTo(x,mid+bar);ctx.stroke();
+  vocalClips.forEach((clip,index)=>{
+    const left=Math.max(0,clip.offset/duration*w),right=Math.min(w,(clip.offset+clip.end-clip.start)/duration*w),clipWidth=Math.max(0,right-left);
+    ctx.fillStyle=clip.id===selectedClipId?"#6d5ce7":"#39456f";ctx.fillRect(left,12,clipWidth,h-24);
+    if(waveformPeaks&&clipWidth>0){
+      ctx.save();ctx.beginPath();ctx.rect(left,12,clipWidth,h-24);ctx.clip();ctx.strokeStyle="#f0edff";ctx.lineWidth=1;
+      const mid=h/2,amp=h*.39,span=Math.max(.01,clip.end-clip.start);
+      for(let x=Math.floor(left);x<Math.ceil(right);x++){
+        const progress=Math.max(0,Math.min(1,(x-left)/Math.max(1,clipWidth))),sourceTime=clip.start+progress*span;
+        const idx=Math.min(waveformPeaks.length-1,Math.floor(sourceTime/duration*waveformPeaks.length)),bar=Math.max(1,(waveformPeaks[idx]||0)*amp);
+        ctx.beginPath();ctx.moveTo(x,mid-bar);ctx.lineTo(x,mid+bar);ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.restore();
-  }else{
-    ctx.fillStyle="#d8d2ff";ctx.font="11px system-ui";ctx.fillText("WAVEFORM WILL APPEAR AFTER ANALYSIS",Math.max(8,left+8),h/2+4);
-  }
-  ctx.fillStyle="#fff";ctx.font="11px system-ui";ctx.fillText("VOCAL",Math.max(8,left+8),22);
+    ctx.fillStyle="#fff";ctx.font="11px system-ui";ctx.fillText("V"+(index+1),Math.max(8,left+6),22);
+  });
+  if(!vocalClips.length){ctx.fillStyle="#d8d2ff";ctx.font="11px system-ui";ctx.fillText("NO VOCAL CLIPS",12,h/2+4);}
   if(Number.isFinite(timelinePlayhead)&&timelinePlayhead>=0&&timelinePlayhead<=duration){const x=timelinePlayhead/duration*w;ctx.strokeStyle="#4bd6bd";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,4);ctx.lineTo(x,h-4);ctx.stroke();}
 }
 [trimIn,trimOut,clipMove].forEach(el=>el?.addEventListener("input",()=>{
-  if(el===trimIn){clipStart=Number(trimIn.value);if(clipStart>=Number(trimOut.value))trimOut.value=Math.min(Number(trimOut.max),clipStart+.1);}
-  if(el===trimOut)clipEnd=Math.max(clipStart+.1,Number(trimOut.value));
-  if(el===clipMove)clipOffset=Number(clipMove.value);
-  clipEnd=clipEnd||lastDurationSeconds;syncTimeline();
+  const clip=selectedClip();if(!clip)return;
+  if(el===trimIn){clip.start=Number(trimIn.value);if(clip.start>=Number(trimOut.value))trimOut.value=Math.min(Number(trimOut.max),clip.start+.1);}
+  if(el===trimOut)clip.end=Math.max(clip.start+.1,Number(trimOut.value));
+  if(el===clipMove)clip.offset=Number(clipMove.value);
+  syncSelectedClip();syncTimeline();
 }));
-$("clip-reset")?.addEventListener("click",()=>{clipStart=0;clipEnd=lastDurationSeconds;clipOffset=0;syncTimeline();});
+$("clip-split")?.addEventListener("click",()=>{
+  const clip=selectedClip();if(!clip||!Number.isFinite(timelinePlayhead))return;
+  const sourceTime=clip.start+(timelinePlayhead-clip.offset);
+  if(sourceTime<=clip.start+.08||sourceTime>=clip.end-.08){$("clip-range-label").textContent="Move the playhead inside the selected clip before splitting.";return;}
+  const right={id:"clip-"+(nextClipNumber++),start:sourceTime,end:clip.end,offset:timelinePlayhead};
+  clip.end=sourceTime;vocalClips.splice(vocalClips.indexOf(clip)+1,0,right);selectedClipId=right.id;syncSelectedClip();syncTimeline();
+});
+$("clip-delete")?.addEventListener("click",()=>{
+  if(vocalClips.length<=1){$("clip-range-label").textContent="Keep at least one clip. Use Reset clips to restore the original vocal.";return;}
+  const index=vocalClips.findIndex(c=>c.id===selectedClipId);if(index<0)return;
+  vocalClips.splice(index,1);selectedClipId=vocalClips[Math.max(0,index-1)].id;syncSelectedClip();syncTimeline();
+});
+$("clip-reset")?.addEventListener("click",()=>{if(lastDurationSeconds)setInitialClip(lastDurationSeconds);syncTimeline();});
 
 const PROJECT_DB="holy-saint-daw-projects",PROJECT_STORE="sessions";
 function openProjectDB(){
@@ -123,7 +163,7 @@ async function saveProject(){
   if(!recordingBlob){$("project-status").textContent="Record or import a vocal before saving a project.";return;}
   const saveButton=$("save-project");saveButton.disabled=true;$("project-status").textContent="Saving project on this device…";
   try{
-    const project={version:1,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset};
+    const project={version:2,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset,vocalClips:exportClipList(),selectedClipId};
     await projectDBAction("put",project);
     $("project-status").textContent="Project saved on this device. You can close the page and load it again later in this browser.";
   }catch(error){$("project-status").textContent=(error.message||"Could not save project.")+" Check available device storage.";}
@@ -134,7 +174,7 @@ async function loadProject(){
   try{
     const project=await projectDBAction("get");
     if(!project){$("project-status").textContent="No saved project was found on this device.";return;}
-    recordingBlob=project.audio;waveformPeaks=null;clipStart=Number(project.clipStart)||0;clipEnd=Number(project.clipEnd)||0;clipOffset=Number(project.clipOffset)||0;
+    recordingBlob=project.audio;waveformPeaks=null;vocalClips=Array.isArray(project.vocalClips)&&project.vocalClips.length?project.vocalClips.map(c=>({id:String(c.id||("clip-"+(nextClipNumber++))),start:Number(c.start)||0,end:Number(c.end)||0,offset:Number(c.offset)||0})).filter(c=>c.end>c.start):[];selectedClipId=project.selectedClipId||vocalClips[0]?.id||null;if(!vocalClips.length){clipStart=Number(project.clipStart)||0;clipEnd=Number(project.clipEnd)||0;clipOffset=Number(project.clipOffset)||0;}else syncSelectedClip();
     if(playbackUrl)URL.revokeObjectURL(playbackUrl);
     playbackUrl=URL.createObjectURL(recordingBlob);playback.src=playbackUrl;playback.hidden=false;
     $("project-name").value=project.name||"My Holy Saint Project";
@@ -163,7 +203,7 @@ $("export-project").addEventListener("click",async()=>{
     const mime=recordingBlob.type||"audio/webm";
     const ext=mime.includes("mp4")?"m4a":mime.includes("wav")?"wav":mime.includes("ogg")?"ogg":"webm";
     const audioFile="vocal."+ext;
-    const metadata={version:1,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audioFile,audioType:mime,tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset};
+    const metadata={version:2,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audioFile,audioType:mime,tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset,vocalClips:exportClipList(),selectedClipId};
     const zip=new JSZip();zip.file("project.json",JSON.stringify(metadata,null,2));zip.file(audioFile,recordingBlob);
     const backup=await zip.generateAsync({type:"blob",compression:"STORE"});
     const url=URL.createObjectURL(backup),link=document.createElement("a");
@@ -233,7 +273,7 @@ matchButton.addEventListener("click",async()=>{
   }finally{matchButton.disabled=false;}
 });
 
-groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
+groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList()});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
 grooveStop.addEventListener("click",()=>{grooveEngine.stop();playback.pause();groovePlay.disabled=false;grooveStop.disabled=true;$("groove-status").textContent="Preview stopped";$("groove-note").textContent="Choose a style and play again. Previously loaded instrument files may be served from your browser cache."});
 
 const processButton=$("process-vocal-button"),processedPlayback=$("processed-playback"),processedDownload=$("processed-download");
@@ -298,7 +338,7 @@ mixButton.addEventListener("click",async()=>{
   try{
     const polished=await processVocal(recordingBlob);
     const selectedStyle=activeStyle();
-    const result=await grooveEngine.renderMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls()});
+    const result=await grooveEngine.renderMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList()});
     $( "mix-status" ).textContent="Offline PCM render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
@@ -330,7 +370,7 @@ stemsButton.addEventListener("click",async()=>{
   try{
     const polished=await processVocal(recordingBlob);
     const style=activeStyle();
-    const base={bpm:lastTempo,style,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset};
+    const base={bpm:lastTempo,style,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList()};
     const names=["vocal","drums","bass","keys"];
     if(style==="afrobeats"||style==="highlife")names.push("guitar");
     if(style==="gospel")names.push("strings");
@@ -359,7 +399,7 @@ const audioFile=$("audio-file");
 audioFile.addEventListener("change",()=>{
   const file=audioFile.files?.[0];if(!file)return;
   if(file.size>150*1024*1024){$("recording-status").textContent="File too large";$("record-hint").textContent="Please choose an audio file smaller than 150 MB.";audioFile.value="";return;}
-  hasAnalysis=false;lastDurationSeconds=0;clipStart=0;clipEnd=0;clipOffset=0;syncTimeline();lastKeyRoot=0;lastKeyMode="major";lastMelodyMidi=[];lastMelodyEvents=[];lastVocalOnsets=[];grooveTempo.disabled=true;
+  hasAnalysis=false;lastDurationSeconds=0;clipStart=0;clipEnd=0;clipOffset=0;vocalClips=[];selectedClipId=null;syncTimeline();lastKeyRoot=0;lastKeyMode="major";lastMelodyMidi=[];lastMelodyEvents=[];lastVocalOnsets=[];grooveTempo.disabled=true;
   recordingBlob=file;
   if(playbackUrl)URL.revokeObjectURL(playbackUrl);
   playbackUrl=URL.createObjectURL(file);playback.src=playbackUrl;playback.hidden=false;
