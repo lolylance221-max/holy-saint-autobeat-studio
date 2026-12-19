@@ -1,4 +1,5 @@
 import http from "node:http";
+import { File } from "node:buffer";
 import { Client, handle_file } from "@gradio/client";
 import { randomBytes, randomUUID, createHash, timingSafeEqual } from "node:crypto";
 
@@ -34,7 +35,7 @@ async function runAceGeneration(job, input) {
     const audio = Buffer.from(input.audioBase64, "base64");
     if (!audio.length) throw new Error("The uploaded vocal is empty.");
     if (audio.length > 40 * 1024 * 1024) throw new Error("The vocal exceeds the 40 MB upload limit.");
-    const sourceBlob = new Blob([audio], { type: input.mimeType || "audio/wav" });
+    const sourceBlob = new File([audio], input.fileName || "holy-saint-vocal.wav", { type: input.mimeType || "audio/wav" });
     const sourceFile = handle_file(sourceBlob);
     const values = (dependency.inputs || []).map(id => {
       const props = components.get(id)?.props || {};
@@ -259,6 +260,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJson(req, 55 * 1024 * 1024);
       if (typeof body.audioBase64 !== "string" || body.audioBase64.length > 54 * 1024 * 1024) return json(res, 400, { error: "Missing vocal audio or upload too large." });
+      const activeAceJobs = [...aceJobs.values()].filter(item => ["queued", "connecting", "generating", "downloading"].includes(item.status)).length;
+      if (activeAceJobs >= 2) return json(res, 429, { error: "The studio is already processing two AI generations. Please wait for one to finish." });
       const id = randomUUID();
       const job = { status: "queued", error: null, audio: null, contentType: "audio/mpeg", createdAt: Date.now() };
       aceJobs.set(id, job);
