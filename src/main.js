@@ -2,7 +2,7 @@ import "./styles.css";
 import { analyseAudio } from "./audio-analysis.js";
 import { GrooveEngine } from "./arrangement-engine.js";
 const $ = id => document.getElementById(id);
-let recorder,stream,chunks=[],audioContext,analyser,meterFrame,timerFrame,startedAt,recordingBlob,playbackUrl,lastTempo=112,hasAnalysis=false;
+let recorder,stream,chunks=[],audioContext,analyser,meterFrame,timerFrame,startedAt,recordingBlob,playbackUrl,lastTempo=112,hasAnalysis=false,tapTimes=[];
 const grooveEngine=new GrooveEngine();
 const recordButton=$("record-button"),stopButton=$("stop-button"),analyseButton=$("analyse-button"),playback=$("playback");
 const formatTime=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0");
@@ -14,6 +14,24 @@ function stopRecording(){if(recorder?.state==="recording")recorder.stop()}
 async function runAnalysis(){if(!recordingBlob)return;analyseButton.disabled=true;$("analysis-status").textContent="Analysing…";try{const r=await analyseAudio(recordingBlob);$("tempo-value").innerHTML=r.tempo?r.tempo+" <small>BPM</small>":"Unclear";if(r.tempo){lastTempo=r.tempo<80?Math.min(180,r.tempo*2):r.tempo;$("groove-tempo").value=lastTempo;$("groove-tempo-value").textContent=lastTempo+" BPM";hasAnalysis=true;}$("pitch-value").textContent=r.pitchName||"Unclear";$("analysis-status").textContent="Analysis complete";$("analysis-note").textContent=r.note}catch(e){$("analysis-status").textContent="Analysis failed";$("analysis-note").textContent=e.message||"Could not analyse this recording."}finally{analyseButton.disabled=false}}
 const groovePlay=$("groove-play"),grooveStop=$("groove-stop"),grooveTempo=$("groove-tempo"),grooveStyle=$("groove-style");
 grooveTempo.addEventListener("input",()=> $("groove-tempo-value").textContent=grooveTempo.value+" BPM");
+const tapButton=$("tap-tempo-button");
+tapButton.addEventListener("click",()=>{
+  const now=performance.now();
+  if(tapTimes.length&&now-tapTimes[tapTimes.length-1]>2200)tapTimes=[];
+  tapTimes.push(now);
+  if(tapTimes.length>6)tapTimes.shift();
+  if(tapTimes.length>=4){
+    const intervals=[];for(let i=1;i<tapTimes.length;i++)intervals.push(tapTimes[i]-tapTimes[i-1]);
+    intervals.sort((a,b)=>a-b);
+    const mid=Math.floor(intervals.length/2);
+    const beatMs=intervals.length%2?intervals[mid]:(intervals[mid-1]+intervals[mid])/2;
+    const bpm=Math.round(60000/beatMs);
+    if(bpm>=60&&bpm<=200){
+      grooveTempo.value=bpm;$("groove-tempo-value").textContent=bpm+" BPM";
+      $("tap-tempo-note").textContent="Tap tempo set to "+bpm+" BPM. Tap again if it doesn't feel right.";
+    }else $("tap-tempo-note").textContent="That tap speed is outside 60–200 BPM. Try tapping the main beat more steadily.";
+  }else $("tap-tempo-note").textContent="Keep tapping the main beat… "+tapTimes.length+"/4";
+});
 const matchButton=$("match-vocal-button");
 matchButton.addEventListener("click",async()=>{
   if(!recordingBlob){$("groove-status").textContent="Record a vocal first";$("groove-note").textContent="Record your singing, then analyse it before matching the groove.";return;}
