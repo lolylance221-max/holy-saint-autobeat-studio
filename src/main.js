@@ -3,6 +3,7 @@ import { analyseAudio } from "./audio-analysis.js";
 import { GrooveEngine } from "./arrangement-engine.js";
 import JSZip from "jszip";
 import { processVocal, correctVocalPitch } from "./vocal-processing.js";
+import { createMidiSequencer } from "./midi-sequencer.js";
 const $ = id => document.getElementById(id);
 function updateConnectionStatus(){
   const status=$("connection-status");
@@ -13,6 +14,17 @@ window.addEventListener("online",updateConnectionStatus);
 window.addEventListener("offline",updateConnectionStatus);
 let recorder,stream,chunks=[],audioContext,analyser,meterFrame,timerFrame,startedAt,recordingBlob,playbackUrl,lastTempo=112,lastDurationSeconds=0,hasAnalysis=false,lastKeyRoot=0,lastKeyMode="major",lastMelodyMidi=[],lastMelodyEvents=[],lastVocalOnsets=[];
 let clipStart=0,clipEnd=0,clipOffset=0,waveformPeaks=null,timelinePlayhead=null;
+let audioTracks=[],extraRecorder=null,extraStream=null,extraChunks=[];
+const midiSequencer=createMidiSequencer($("midi-roll"),{instrumentSelect:$("midi-instrument"),onChange:notes=>{const out=$("midi-note-count");if(out)out.textContent=notes.length+" notes";}});
+$("midi-clear")?.addEventListener("click",()=>midiSequencer.clear());
+const effectIds=["effect-reverb","effect-delay","effect-tone"];
+function getEffects(){return {reverb:Number($("effect-reverb")?.value||0)/100,delay:Number($("effect-delay")?.value||0)/100,tone:Number($("effect-tone")?.value||0)};}
+function syncEffectLabels(){
+  $("effect-reverb-value").textContent=$("effect-reverb").value+"%";
+  $("effect-delay-value").textContent=$("effect-delay").value+"%";
+  $("effect-tone-value").textContent=$("effect-tone").value+" dB";
+}
+effectIds.forEach(id=>$(id)?.addEventListener("input",syncEffectLabels));syncEffectLabels();
 let vocalClips=[],selectedClipId=null,nextClipNumber=1;
 function selectedClip(){return vocalClips.find(clip=>clip.id===selectedClipId)||vocalClips[0]||null;}
 function syncSelectedClip(){
@@ -36,6 +48,47 @@ function exportClipList(){
   return vocalClips.map(clip=>({id:clip.id,start:clip.start,end:clip.end,offset:clip.offset}));
 }
 const grooveEngine=new GrooveEngine();
+function renderAudioTrackList(){
+  const host=$("audio-track-list");if(!host)return;host.innerHTML="";
+  audioTracks.forEach(track=>{
+    const row=document.createElement("div");row.className="audio-track-row";
+    const heading=document.createElement("strong");heading.textContent=track.name;row.appendChild(heading);
+    const offsetLabel=document.createElement("label");offsetLabel.textContent="Start (s) ";
+    const offset=document.createElement("input");offset.type="number";offset.min="0";offset.max="300";offset.step=".1";offset.value=track.offset;offset.addEventListener("change",()=>{track.offset=Math.max(0,Math.min(300,Number(offset.value)||0));offset.value=track.offset;});offsetLabel.appendChild(offset);row.appendChild(offsetLabel);
+    const gainLabel=document.createElement("label");gainLabel.textContent="Level ";
+    const gain=document.createElement("input");gain.type="range";gain.min="0";gain.max="150";gain.value=Math.round(track.gain*100);gain.addEventListener("input",()=>track.gain=Number(gain.value)/100);gainLabel.appendChild(gain);row.appendChild(gainLabel);
+    const remove=document.createElement("button");remove.type="button";remove.className="secondary-button";remove.textContent="Remove";remove.addEventListener("click",()=>{audioTracks=audioTracks.filter(item=>item.id!==track.id);renderAudioTrackList();});row.appendChild(remove);host.appendChild(row);
+  });
+  $("audio-track-status").textContent=audioTracks.length+" additional audio track(s) · separate from the main vocal.";
+}
+function addAudioTrack(blob,name){
+  if(audioTracks.length>=12){$("audio-track-status").textContent="Maximum of 12 extra audio tracks reached.";return;}
+  audioTracks.push({id:"audio-"+Date.now()+"-"+audioTracks.length,name:name||("Audio track "+(audioTracks.length+1)),blob,offset:0,gain:1,pan:0});
+  renderAudioTrackList();
+}
+$("audio-track-files")?.addEventListener("change",event=>{
+  for(const file of Array.from(event.target.files||[])){if(file.size<=150*1024*1024)addAudioTrack(file,file.name);}
+  event.target.value="";
+});
+$("record-track-button")?.addEventListener("click",async()=>{
+  const button=$("record-track-button");button.disabled=true;
+  try{
+    extraStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    extraChunks=[];
+    const mime=["audio/webm;codecs=opus","audio/webm","audio/mp4"].find(t=>MediaRecorder.isTypeSupported(t));
+    extraRecorder=new MediaRecorder(extraStream,mime?{mimeType:mime}:undefined);
+    extraRecorder.ondataavailable=e=>{if(e.data?.size)extraChunks.push(e.data);};
+    extraRecorder.onstop=()=>{
+      const blob=new Blob(extraChunks,{type:extraRecorder?.mimeType||"audio/webm"});
+      if(blob.size)addAudioTrack(blob,"Recorded audio "+(audioTracks.length+1));
+      extraStream?.getTracks().forEach(t=>t.stop());extraStream=null;extraRecorder=null;
+      $("stop-track-button").disabled=true;button.disabled=false;button.textContent="＋ Record extra track";
+    };
+    extraRecorder.start(250);$("stop-track-button").disabled=false;button.textContent="Recording extra track…";
+  }catch(error){$("audio-track-status").textContent=error.message||"Could not start microphone recording.";button.disabled=false;}
+});
+$("stop-track-button")?.addEventListener("click",()=>{if(extraRecorder&&extraRecorder.state!=="inactive")extraRecorder.stop();});
+
 const recordButton=$("record-button"),stopButton=$("stop-button"),analyseButton=$("analyse-button"),playback=$("playback");
 function noteLabelToMidi(label){const match=/^([A-G])([#♯]?)(-?\d+)$/.exec(label);if(!match)return null;const semitones={C:0,D:2,E:4,F:5,G:7,A:9,B:11};return (Number(match[3])+1)*12+semitones[match[1]]+(match[2]?1:0);}
 const formatTime=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0");
@@ -163,7 +216,7 @@ async function saveProject(){
   if(!recordingBlob){$("project-status").textContent="Record or import a vocal before saving a project.";return;}
   const saveButton=$("save-project");saveButton.disabled=true;$("project-status").textContent="Saving project on this device…";
   try{
-    const project={version:2,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset,vocalClips:exportClipList(),selectedClipId};
+    const project={version:3,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset,vocalClips:exportClipList(),selectedClipId,audioTracks,midiNotes:midiSequencer.getNotes(),effects:getEffects()};
     await projectDBAction("put",project);
     $("project-status").textContent="Project saved on this device. You can close the page and load it again later in this browser.";
   }catch(error){$("project-status").textContent=(error.message||"Could not save project.")+" Check available device storage.";}
@@ -177,6 +230,9 @@ async function loadProject(){
     recordingBlob=project.audio;waveformPeaks=null;vocalClips=Array.isArray(project.vocalClips)&&project.vocalClips.length?project.vocalClips.map(c=>({id:String(c.id||("clip-"+(nextClipNumber++))),start:Number(c.start)||0,end:Number(c.end)||0,offset:Number(c.offset)||0})).filter(c=>c.end>c.start):[];selectedClipId=project.selectedClipId||vocalClips[0]?.id||null;nextClipNumber=Math.max(nextClipNumber,...vocalClips.map(c=>Number((c.id.match(/(\d+)$/)||[])[1])||0))+1;if(!vocalClips.length){clipStart=Number(project.clipStart)||0;clipEnd=Number(project.clipEnd)||0;clipOffset=Number(project.clipOffset)||0;}else syncSelectedClip();
     if(playbackUrl)URL.revokeObjectURL(playbackUrl);
     playbackUrl=URL.createObjectURL(recordingBlob);playback.src=playbackUrl;playback.hidden=false;
+    audioTracks=Array.isArray(project.audioTracks)?project.audioTracks:[];renderAudioTrackList();
+    midiSequencer.setNotes(project.midiNotes||[]);
+    for(const [id,value] of Object.entries(project.effects||{})){const el=$(id==="reverb"?"effect-reverb":id==="delay"?"effect-delay":id==="tone"?"effect-tone":"");if(el)el.value=id==="tone"?value:Math.round(value*100);}syncEffectLabels();
     $("project-name").value=project.name||"My Holy Saint Project";
     grooveTempo.value=project.tempo||112;lastTempo=Number(grooveTempo.value)||112;grooveTempo.disabled=false;$("groove-tempo-value").textContent=lastTempo+" BPM";
     grooveStyle.value=project.style||"auto";$("harmony-enabled").checked=!!project.harmony;
@@ -203,8 +259,9 @@ $("export-project").addEventListener("click",async()=>{
     const mime=recordingBlob.type||"audio/webm";
     const ext=mime.includes("mp4")?"m4a":mime.includes("wav")?"wav":mime.includes("ogg")?"ogg":"webm";
     const audioFile="vocal."+ext;
-    const metadata={version:2,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audioFile,audioType:mime,tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset,vocalClips:exportClipList(),selectedClipId};
+    const metadata={version:3,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audioFile,audioType:mime,tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset,vocalClips:exportClipList(),selectedClipId,midiNotes:midiSequencer.getNotes(),effects:getEffects(),audioTracks:audioTracks.map((track,index)=>({id:track.id,name:track.name,file:"track-"+(index+1)+".audio",offset:track.offset,gain:track.gain,pan:track.pan}))};
     const zip=new JSZip();zip.file("project.json",JSON.stringify(metadata,null,2));zip.file(audioFile,recordingBlob);
+    for(let index=0;index<audioTracks.length;index++)zip.file(metadata.audioTracks[index].file,audioTracks[index].blob);
     const backup=await zip.generateAsync({type:"blob",compression:"STORE"});
     const url=URL.createObjectURL(backup),link=document.createElement("a");
     link.href=url;link.download=(metadata.name.replace(/[^a-z0-9-_]+/gi,"-").replace(/^-|-$/g,"")||"holy-saint-project")+".zip";
@@ -224,7 +281,9 @@ $("project-backup-file").addEventListener("change",async event=>{
     const audioEntry=zip.file(meta.audioFile||"vocal.webm");
     if(!audioEntry)throw new Error("The project backup is missing its vocal audio file.");
     const audio=await audioEntry.async("blob");
-    const project={...meta,audio};
+    const restoredTracks=[];
+    for(const track of (meta.audioTracks||[])){const entry=zip.file(track.file);if(entry)restoredTracks.push({...track,blob:await entry.async("blob")});}
+    const project={...meta,audio,audioTracks:restoredTracks};
     await projectDBAction("put",project);
     $("project-status").textContent="Backup imported. Restoring project…";
     await loadProject();
@@ -234,7 +293,7 @@ $("project-backup-file").addEventListener("change",async event=>{
 
 $("load-project").addEventListener("click",loadProject);
 
-const mixerDefaults={drums:1,bass:1,keys:1,guitar:1,strings:1,choir:1};
+const mixerDefaults={drums:1,bass:1,keys:1,guitar:1,strings:1,choir:1,audio:1};
 function getTrackLevels(){return Object.fromEntries(Object.keys(mixerDefaults).map(name=>[name,Math.max(0,Math.min(1.5,(Number($(name+"-level")?.value)||0)/100))]));}
 function getTrackControls(){return Object.fromEntries(Object.keys(mixerDefaults).map(name=>[name,{mute:!!document.querySelector('[data-mute="'+name+'"]')?.classList.contains("active"),solo:!!document.querySelector('[data-solo="'+name+'"]')?.classList.contains("active"),pan:(Number(document.querySelector('[data-pan="'+name+'"]')?.value)||0)/100}]));}
 function syncMixerLabels(){for(const name of Object.keys(mixerDefaults)){const slider=$(name+"-level"),out=$(name+"-level-value");if(slider&&out)out.textContent=slider.value+"%";}}
@@ -273,7 +332,7 @@ matchButton.addEventListener("click",async()=>{
   }finally{matchButton.disabled=false;}
 });
 
-groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList()});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
+groovePlay.addEventListener("click",async()=>{groovePlay.disabled=true;$("groove-status").textContent="Loading instruments…";$("groove-note").textContent="Preparing sampled instruments. The first load may take a little while.";try{const selectedStyle=activeStyle();await grooveEngine.start({bpm:grooveTempo.value,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,effects:getEffects(),midiNotes:midiSequencer.getNotes(),audioTracks,effects:getEffects()});grooveStop.disabled=false;$("groove-status").textContent="Playing preview";$("groove-note").textContent="Playing "+styleLabel(selectedStyle)+" with the sampled instrument layer and African drum pattern."}catch(e){groovePlay.disabled=false;$("groove-status").textContent="Could not load instruments";$("groove-note").textContent=e.message||"Check your internet connection and try again."}});
 grooveStop.addEventListener("click",()=>{grooveEngine.stop();playback.pause();groovePlay.disabled=false;grooveStop.disabled=true;$("groove-status").textContent="Preview stopped";$("groove-note").textContent="Choose a style and play again. Previously loaded instrument files may be served from your browser cache."});
 
 const processButton=$("process-vocal-button"),processedPlayback=$("processed-playback"),processedDownload=$("processed-download");
@@ -370,8 +429,8 @@ stemsButton.addEventListener("click",async()=>{
   try{
     const polished=await processVocal(recordingBlob);
     const style=activeStyle();
-    const base={bpm:lastTempo,style,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList()};
-    const names=["vocal","drums","bass","keys"];
+    const base={bpm:lastTempo,style,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),audioTracks,effects:getEffects()};
+    const names=["vocal","drums","bass","keys","audio"];
     if(style==="afrobeats"||style==="highlife")names.push("guitar");
     if(style==="gospel")names.push("strings");
     if(base.harmonyEnabled)names.push("choir");
@@ -399,7 +458,7 @@ const audioFile=$("audio-file");
 audioFile.addEventListener("change",()=>{
   const file=audioFile.files?.[0];if(!file)return;
   if(file.size>150*1024*1024){$("recording-status").textContent="File too large";$("record-hint").textContent="Please choose an audio file smaller than 150 MB.";audioFile.value="";return;}
-  hasAnalysis=false;lastDurationSeconds=0;clipStart=0;clipEnd=0;clipOffset=0;vocalClips=[];selectedClipId=null;syncTimeline();lastKeyRoot=0;lastKeyMode="major";lastMelodyMidi=[];lastMelodyEvents=[];lastVocalOnsets=[];grooveTempo.disabled=true;
+  hasAnalysis=false;lastDurationSeconds=0;clipStart=0;clipEnd=0;clipOffset=0;vocalClips=[];selectedClipId=null;audioTracks=[];renderAudioTrackList();syncTimeline();lastKeyRoot=0;lastKeyMode="major";lastMelodyMidi=[];lastMelodyEvents=[];lastVocalOnsets=[];grooveTempo.disabled=true;
   recordingBlob=file;
   if(playbackUrl)URL.revokeObjectURL(playbackUrl);
   playbackUrl=URL.createObjectURL(file);playback.src=playbackUrl;playback.hidden=false;
