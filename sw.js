@@ -1,5 +1,5 @@
 const BASE=self.registration.scope;
-const CACHE="holy-saint-autobeat-shell-v7";
+const CACHE="holy-saint-autobeat-shell-v8";
 const SHELL=[BASE,BASE+"index.html",BASE+"manifest.webmanifest"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)));
