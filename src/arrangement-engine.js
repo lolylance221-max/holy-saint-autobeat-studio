@@ -288,9 +288,17 @@ export class GrooveEngine {
     this.onsetCursor=0;this.beatSync=estimateBeatPhase(this.vocalOnsets,this.bpm);this.beatPhase=this.beatSync.phase;this.songLengthBars=Math.max(1,Math.ceil(duration*this.bpm/240));this.songStartTime=.12;this.melodySourceOffset=0;this.step=0;
     this.midiNotes=Array.isArray(options.midiNotes)?options.midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];this.drumPattern=options.drumPattern&&typeof options.drumPattern==="object"?options.drumPattern:null;
     try{
-      options.onProgress?.("Loading instrument sounds…");
-      await this.loadInstruments(this.style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);
-      if(this.harmonyEnabled&&this.melodyEvents.length)await this.loadPreset("choir");
+      options.onProgress?.(mobileDevice?"Preparing lightweight phone instruments…":"Loading instrument sounds…");
+      // WebAudioFont's multi-sample voices create a large number of scheduled
+      // nodes and can stall OfflineAudioContext on older Android devices.
+      // Use the built-in synth on phones; desktop keeps the sampled instruments.
+      if(!mobileDevice){
+        await this.loadInstruments(this.style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);
+        if(this.harmonyEnabled&&this.melodyEvents.length)await this.loadPreset("choir");
+      }else{
+        this.player=null;
+        this.presets={};
+      }
       for(const track of audioTrackBuffers){
         const source=ctx.createBufferSource();source.buffer=track.buffer;
         const gain=ctx.createGain();gain.gain.value=(this.soloStem==="all"||this.soloStem==="audio")?track.gain:0;
