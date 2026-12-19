@@ -21,8 +21,8 @@ function cors(req, res) {
   if (origin && allowedOrigins.has(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
     res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
   }
 }
@@ -172,6 +172,29 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && url.pathname === "/health") {
     return json(res, 200, { ok: true, service: "holy-saint-autobeat-bridge", activeJobs: jobs.size, configured: Boolean(API_TOKEN) });
+  }
+  if (req.method === "GET" && url.pathname === "/v1/model-info") {
+    try {
+      const modelBase = process.env.ACESTEP_SPACE_URL || "https://ace-music-ace-step-v1-5.hf.space";
+      const response = await fetch(modelBase + "/config", { signal: AbortSignal.timeout(20000) });
+      if (!response.ok) return json(res, 502, { error: "The public ACE-Step Space did not return its Gradio configuration.", upstreamStatus: response.status });
+      const config = await response.json();
+      const components = new Map((config.components || []).map(item => [item.id, item]));
+      const endpoints = (config.dependencies || []).filter(dep => dep.api_name).map(dep => ({
+        api_name: dep.api_name,
+        inputs: (dep.inputs || []).map(id => {
+          const c = components.get(id);
+          return { id, type: c?.type || "unknown", label: c?.props?.label || c?.props?.name || "", component: c?.component || "" };
+        }),
+        outputs: (dep.outputs || []).map(id => {
+          const c = components.get(id);
+          return { id, type: c?.type || "unknown", label: c?.props?.label || c?.props?.name || "", component: c?.component || "" };
+        })
+      }));
+      return json(res, 200, { ok: true, model: "ACE-Step 1.5", space: modelBase, version: config.version || null, endpoints });
+    } catch (error) {
+      return json(res, 502, { error: "Could not inspect the ACE-Step Space API.", detail: error.message });
+    }
   }
   if (req.method === "GET" && url.pathname === "/openapi.json") {
     return json(res, 200, openApiDocument(baseUrl));
