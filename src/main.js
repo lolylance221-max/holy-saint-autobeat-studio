@@ -122,7 +122,7 @@ mixButton.addEventListener("click",async()=>{
   try{
     const polished=await processVocal(recordingBlob);
     const selectedStyle=activeStyle();
-    const result=await grooveEngine.renderMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets});
+    const result=await grooveEngine.renderMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels()});
     $( "mix-status" ).textContent="Offline PCM render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
