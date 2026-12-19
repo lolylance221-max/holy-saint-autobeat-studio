@@ -45,7 +45,7 @@
 /* Simplified one-action recording workflow */
 .studio>.analysis-card:not(.mix-card),.studio>.arrangement-card,.studio>.next-card{display:none!important}
 .record-card .project-session,#playback,#download-link{display:none!important}
-.mix-card #stems-button,.mix-card #stems-download,.mix-card #export-mp3{display:none!important}
+.mix-card #stems-button,.mix-card #stems-download{display:none!important}
 .mix-card{display:block!important;margin-top:18px}
 .mix-card audio{display:block}
 .studio{max-width:680px}
