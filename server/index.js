@@ -12,7 +12,7 @@ const jobs = new Map();
 const aceJobs = new Map();
 let aceClientPromise = null;
 function getAceClient() {
-  if (!aceClientPromise) aceClientPromise = Client.connect("ACE-Music/Ace-Step-v1.5").catch(error => { aceClientPromise = null; throw error; });
+  if (!aceClientPromise) aceClientPromise = Client.connect("ACE-Music/Ace-Step-v1.5", process.env.HF_TOKEN ? { hf_token: process.env.HF_TOKEN } : {}).catch(error => { aceClientPromise = null; throw error; });
   return aceClientPromise;
 }
 function findAudioRef(value, depth = 0) {
