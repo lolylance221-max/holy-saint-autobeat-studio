@@ -485,6 +485,7 @@ export class GrooveEngine {
       };
       try{
         recorder.start(500);
+        options.onProgress?.("Recording your song in real time…");
         // Failsafe: never leave the production screen waiting forever if an
         // Android browser fails to dispatch an AudioBufferSource onended event.
         watchdog=setTimeout(()=>{
