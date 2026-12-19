@@ -1,7 +1,7 @@
 import "./styles.css";
 import { analyseAudio } from "./audio-analysis.js";
 import { GrooveEngine } from "./arrangement-engine.js";
-import { processVocal, correctVocalPitch, masterMix } from "./vocal-processing.js";
+import { processVocal, correctVocalPitch } from "./vocal-processing.js";
 const $ = id => document.getElementById(id);
 function updateConnectionStatus(){
   const status=$("connection-status");
@@ -109,13 +109,12 @@ mixButton.addEventListener("click",async()=>{
   if(!hasAnalysis){$("mix-status").textContent="Analysing vocal…";await runAnalysis();}
   mixButton.disabled=true;
   $("mix-status").textContent="Polishing and mixing…";
-  $("mix-note").textContent="Applying the vocal polish, loading the African instruments and recording the combined performance. Keep this page open until export finishes.";
+  $("mix-note").textContent="Polishing the vocal, loading instrument samples and rendering the complete song offline to PCM WAV. Keep this page open until rendering finishes.";
   try{
     const polished=await processVocal(recordingBlob);
     const selectedStyle=activeStyle();
-    const webmResult=await grooveEngine.exportMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets});
-    $( "mix-status" ).textContent="Mastering mix and exporting WAV…";
-    const result=await masterMix(webmResult);
+    const result=await grooveEngine.renderMix(polished,{bpm:lastTempo,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets});
+    $( "mix-status" ).textContent="Offline PCM render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
     mixUrl=URL.createObjectURL(result);
@@ -126,7 +125,7 @@ mixButton.addEventListener("click",async()=>{
     mixDownload.hidden=false;
     $("mix-status").textContent="Your mix is ready";
     $("mix-note").textContent=extension==="wav"
-      ?"Your processed vocal and "+styleLabel(selectedStyle)+" accompaniment have received gentle EQ, compression, peak control and -1 dBFS peak normalisation. Exported as 16-bit WAV. This is an automatic first-pass master, not a guaranteed release-ready master; listen back carefully."
+      ?"Your processed vocal and "+styleLabel(selectedStyle)+" accompaniment were rendered together offline as 16-bit PCM WAV, with bus ducking, EQ, compression, peak control and -1 dBFS peak normalisation. This is an improved automatic mix engine, but still needs listening checks and a professional mastering pass before commercial release."
       :"Your mastered WAV is ready. Listen back carefully before release.";
   }catch(error){
     grooveEngine.stop();
