@@ -14,8 +14,9 @@
 <div class="section-heading"><div><p class="eyebrow">STEP 01</p><h2>Vocal recording</h2></div><span class="status-dot" id="recording-status">Ready</span></div>
 <div class="meter"><div id="input-meter"></div></div><div class="timer" id="timer">00:00</div>
 <div class="record-actions"><button class="record-button" id="record-button"><span></span> Record my song</button><button class="secondary-button" id="stop-button" disabled>Finish recording</button></div>
-<label class="secondary-button full-width import-audio" for="audio-file">Or upload a vocal recording</label><input id="audio-file" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac" hidden>
-<p class="hint" id="record-hint">Allow microphone access when your browser asks.</p>
+<label class="secondary-button full-width import-audio" for="audio-file">Choose vocal recording from my phone</label><input id="audio-file" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.webm,.flac" hidden>
+<p class="hint import-guide">Already sent your vocal in ChatGPT? Download the audio attachment to your phone first. Then tap the button above and choose the recording from <strong>Downloads</strong> or your Files app. The studio will analyse it automatically. Audio files up to 150 MB are supported.</p>
+<p class="hint" id="record-hint">You can record with your microphone or choose an existing vocal recording from your phone.</p>
 <div class="project-session">
 <label class="control-label" for="project-name">Project name</label>
 <input id="project-name" class="project-name" type="text" maxlength="70" value="My Holy Saint Project" placeholder="Name this project">
