@@ -1,5 +1,6 @@
-const CACHE="holy-saint-autobeat-shell-v3";
-const SHELL=["/","/index.html","/manifest.webmanifest","/src/main.js","/src/audio-analysis.js","/src/arrangement-engine.js","/src/styles.css"];
+const BASE=self.registration.scope;
+const CACHE="holy-saint-autobeat-shell-v4";
+const SHELL=[BASE,BASE+"index.html",BASE+"manifest.webmanifest"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim()});
 self.addEventListener("fetch",e=>{
