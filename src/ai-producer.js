@@ -48,18 +48,8 @@ export function createAIProducerPlan({bpm=112,preferredStyle="auto",vocalOnsets=
     else if(style==="afrobeats")shaker=uniqueSorted([...shaker,7]);
     hat=uniqueSorted([...hat,15]);
   }
-  if(phraseStarts>0&&onsets.length){
-    const barSeconds=240/tempo;
-    for(let i=0;i<onsets.length;i++){
-      const previous=i?onsets[i-1]:-Infinity;
-      if(i===0||onsets[i]-previous>=.62){
-        const within=((onsets[i]%barSeconds)+barSeconds)%barSeconds;
-        const step=Math.round(within/barSeconds*16)%16;
-        const beatStep=Math.round(step/4)*4%16;
-        if([0,4,8,12].includes(beatStep))kick.push(beatStep);
-      }
-    }
-  }
+  // Phrase starts are used to shape the arrangement density, not to add
+  // extra unquantised kick hits. The beat stays on a fixed musical grid.
   // Compose a bass phrase as well as the drum groove. The phrase changes with
   // vocal density so the low end supports the singer instead of crowding syllables.
   let bassSteps=style==="amapiano"?[0,3,7,10,14]:style==="highlife"?[0,8]:[0,6,10,14];
@@ -80,6 +70,6 @@ export function createAIProducerPlan({bpm=112,preferredStyle="auto",vocalOnsets=
     style,bpm:tempo,drumPattern,
     vocalDensity,phraseStarts,averageGap,
     melodyDensity,noteRange,
-    productionNote:style+" arrangement at "+Math.round(tempo)+" BPM"
+    productionNote:style+" beat at "+Math.round(tempo)+" BPM"
   };
 }
