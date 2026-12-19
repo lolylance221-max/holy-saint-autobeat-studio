@@ -198,6 +198,7 @@ function runAnalysis(){
       const melodyText=(r.melodyNotes||[]).slice(0,24).join(" · ");
       $("melody-value").textContent=melodyText?"Detected vocal notes (approx.): "+melodyText:"The melody could not be tracked clearly in this take.";
       $("analysis-status").textContent="Analysis complete";
+      $("recording-status").textContent="Vocal analysis complete — ready for production";
       $("analysis-note").textContent=r.note+(r.keyName?" Estimated-key confidence: "+Math.round((r.keyConfidence||0)*100)+"%.":"")+(r.tempo?(r.tempoConfidence<0.18?" The tempo confidence is low, so the beat may need a later correction.":""):" No clear pulse was detected, so the studio will use a 112 BPM starting tempo.");
       // Mark analysis complete only after every analysis result and waveform step is ready.
       hasAnalysis=true;
