@@ -1,4 +1,5 @@
 import http from "node:http";
+import { Client, handle_file } from "@gradio/client";
 import { randomBytes, randomUUID, createHash, timingSafeEqual } from "node:crypto";
 
 const PORT = Number(process.env.PORT || 10000);
@@ -7,6 +8,82 @@ const API_TOKEN = process.env.STUDIO_API_TOKEN || "";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const JOB_TTL_MS = 30 * 60 * 1000;
 const jobs = new Map();
+const aceJobs = new Map();
+let aceClientPromise = null;
+function getAceClient() {
+  if (!aceClientPromise) aceClientPromise = Client.connect("ACE-Music/Ace-Step-v1.5").catch(error => { aceClientPromise = null; throw error; });
+  return aceClientPromise;
+}
+function findAudioRef(value, depth = 0) {
+  if (depth > 8 || value == null) return null;
+  if (typeof value === "string") return /^https?:\/\//i.test(value) || value.startsWith("/tmp/") || value.startsWith("/gradio_api/file=") || value.startsWith("/file=") ? { path: value } : null;
+  if (Array.isArray(value)) { for (const item of value) { const found = findAudioRef(item, depth + 1); if (found) return found; } return null; }
+  if (typeof value === "object") {
+    if (typeof value.url === "string" || typeof value.path === "string") return value;
+    for (const item of Object.values(value)) { const found = findAudioRef(item, depth + 1); if (found) return found; }
+  }
+  return null;
+}
+async function runAceGeneration(job, input) {
+  try {
+    job.status = "connecting";
+    const app = await getAceClient();
+    const dependency = (app.config?.dependencies || []).find(item => item.api_name === "generation_wrapper");
+    if (!dependency) throw new Error("The ACE-Step Space does not expose generation_wrapper.");
+    const components = new Map((app.config.components || []).map(item => [item.id, item]));
+    const audio = Buffer.from(input.audioBase64, "base64");
+    if (!audio.length) throw new Error("The uploaded vocal is empty.");
+    if (audio.length > 40 * 1024 * 1024) throw new Error("The vocal exceeds the 40 MB upload limit.");
+    const sourceBlob = new Blob([audio], { type: input.mimeType || "audio/wav" });
+    const sourceFile = handle_file(sourceBlob);
+    const values = (dependency.inputs || []).map(id => {
+      const props = components.get(id)?.props || {};
+      let value = props.value ?? null;
+      if (id === 66) return value || "acestep-v15-xl-turbo";
+      if (id === 70) return "cover";
+      if (id === 74 || id === 95) return input.prompt;
+      if (id === 75 || id === 116) return "unknown";
+      if (id === 85) return sourceFile;
+      if (id === 92) return null;
+      if (id === 96) return "[Instrumental]";
+      if (id === 112) return input.bpm || 112;
+      if (id === 113) return input.key || "";
+      if (id === 114) return "4";
+      if (id === 115) return Math.max(10, Math.min(600, Math.round(input.duration || 180)));
+      if (id === 117) return 1;
+      if (id === 120) return 8;
+      if (id === 121) return "-1";
+      if (id === 122) return "mp3";
+      if (id === 126) return true;
+      if (id === 127) return "ode";
+      if (id === 138) return 0.92;
+      if (id === 152) return "cover";
+      if (id === 153) return "Generate audio semantic tokens based on the given conditions:";
+      if (id === 149 || id === 150) return false;
+      return value;
+    });
+    job.status = "generating";
+    const result = await app.predict("/generation_wrapper", values);
+    const audioRef = findAudioRef((result?.data || []).slice(0, 8));
+    if (!audioRef) throw new Error("ACE-Step finished but did not return an audio file.");
+    const modelBase = "https://ace-music-ace-step-v1-5.hf.space";
+    let audioUrl = audioRef.url || audioRef.path;
+    if (audioUrl.startsWith("/tmp/")) audioUrl = modelBase + "/gradio_api/file=" + encodeURIComponent(audioUrl);
+    else if (audioUrl.startsWith("/file=") || audioUrl.startsWith("/gradio_api/file=")) audioUrl = modelBase + audioUrl;
+    job.status = "downloading";
+    const response = await fetch(audioUrl, { signal: AbortSignal.timeout(120000) });
+    if (!response.ok) throw new Error("ACE-Step audio download failed (HTTP " + response.status + ").");
+    const output = Buffer.from(await response.arrayBuffer());
+    if (!output.length) throw new Error("ACE-Step returned an empty audio file.");
+    job.audio = output;
+    job.contentType = response.headers.get("content-type") || "audio/mpeg";
+    job.status = "succeeded";
+  } catch (error) {
+    job.status = "failed";
+    job.error = error?.message || "ACE-Step generation failed.";
+  }
+}
+
 const allowedOrigins = new Set([
   "https://lolylance221-max.github.io",
   ...(process.env.EXTRA_ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean)
@@ -176,61 +253,32 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/openapi.json") {
     return json(res, 200, openApiDocument(baseUrl));
   }
-  // ACE-Step REST proxy: keeps model traffic server-to-server so mobile browsers
-  // do not need direct cross-origin access to the Hugging Face Space.
+  // Server-side Gradio proxy: avoids cross-origin model requests from mobile browsers.
   if (req.method === "POST" && url.pathname === "/v1/ace/generate") {
-    const origin = req.headers.origin || "";
-    if (origin !== "https://lolylance221-max.github.io") return json(res, 403, { error: "Origin not allowed." });
-    const declared = Number(req.headers["content-length"] || 0);
-    if (declared > 40 * 1024 * 1024) return json(res, 413, { error: "Vocal upload exceeds the 40 MB model-proxy limit." });
+    if ((req.headers.origin || "") !== "https://lolylance221-max.github.io") return json(res, 403, { error: "Origin not allowed." });
     try {
-      const headers = { "Content-Type": req.headers["content-type"] || "", "Accept": "application/json" };
-      const upstream = await fetch("https://ace-music-ace-step-v1-5.hf.space/v1/music/generate", {
-        method: "POST", headers, body: req, duplex: "half", signal: AbortSignal.timeout(180000)
-      });
-      const body = await upstream.text();
-      res.writeHead(upstream.status, { "Content-Type": upstream.headers.get("content-type") || "application/json", "Cache-Control": "no-store" });
-      return res.end(body);
+      const body = await readJson(req, 55 * 1024 * 1024);
+      if (typeof body.audioBase64 !== "string" || body.audioBase64.length > 54 * 1024 * 1024) return json(res, 400, { error: "Missing vocal audio or upload too large." });
+      const id = randomUUID();
+      const job = { status: "queued", error: null, audio: null, contentType: "audio/mpeg", createdAt: Date.now() };
+      aceJobs.set(id, job);
+      runAceGeneration(job, body);
+      return json(res, 202, { job_id: id, status: job.status });
     } catch (error) {
-      return json(res, 502, { error: "Could not reach the ACE-Step generation API: " + (error.message || "upstream connection failed") });
+      return json(res, error.status || 400, { error: error.message || "Could not start ACE-Step generation." });
     }
   }
-  const aceJobMatch = url.pathname.match(/^\/v1\/ace\/jobs\/([a-zA-Z0-9-]+)$/);
+  const aceJobMatch = url.pathname.match(/^\/v1\/ace\/jobs\/([a-f0-9-]+)$/i);
   if (req.method === "GET" && aceJobMatch) {
-    try {
-      const upstream = await fetch("https://ace-music-ace-step-v1-5.hf.space/v1/jobs/" + encodeURIComponent(aceJobMatch[1]), { signal: AbortSignal.timeout(30000) });
-      const body = await upstream.text();
-      res.writeHead(upstream.status, { "Content-Type": upstream.headers.get("content-type") || "application/json", "Cache-Control": "no-store" });
-      return res.end(body);
-    } catch (error) {
-      return json(res, 502, { error: "Could not check ACE-Step job: " + (error.message || "upstream connection failed") });
-    }
+    const job = aceJobs.get(aceJobMatch[1]);
+    if (!job) return json(res, 404, { error: "ACE-Step job not found or expired." });
+    return json(res, 200, { status: job.status, error: job.error || null });
   }
   if (req.method === "GET" && url.pathname === "/v1/ace/audio") {
-    const audioPath = url.searchParams.get("path") || "";
-    if (!audioPath.startsWith("/v1/audio?path=") && !audioPath.startsWith("/tmp/")) {
-      return json(res, 400, { error: "Invalid ACE-Step audio path." });
-    }
-    try {
-      const target = audioPath.startsWith("/v1/audio?") ?
-        "https://ace-music-ace-step-v1-5.hf.space" + audioPath :
-        "https://ace-music-ace-step-v1-5.hf.space/v1/audio?path=" + encodeURIComponent(audioPath);
-      const upstream = await fetch(target, { signal: AbortSignal.timeout(90000) });
-      if (!upstream.ok) return json(res, upstream.status, { error: "ACE-Step audio download failed (HTTP " + upstream.status + ")." });
-      res.writeHead(200, {
-        "Content-Type": upstream.headers.get("content-type") || "audio/mpeg",
-        ...(upstream.headers.get("content-length") ? { "Content-Length": upstream.headers.get("content-length") } : {}),
-        "Cache-Control": "no-store"
-      });
-      return upstream.body.pipeTo(new WritableStream({
-        write(chunk) { res.write(Buffer.from(chunk)); },
-        close() { res.end(); },
-        abort() { res.destroy(); }
-      }));
-    } catch (error) {
-      if (!res.headersSent) return json(res, 502, { error: "Could not download ACE-Step audio: " + (error.message || "upstream connection failed") });
-      return res.destroy();
-    }
+    const job = aceJobs.get(url.searchParams.get("job") || "");
+    if (!job || job.status !== "succeeded" || !job.audio) return json(res, 404, { error: "Generated audio is not ready." });
+    res.writeHead(200, { "Content-Type": job.contentType, "Content-Length": job.audio.length, "Cache-Control": "no-store" });
+    return res.end(job.audio);
   }
   if (req.method === "POST" && url.pathname === "/v1/import-vocal") {
     if (!bearerValid(req)) return json(res, 401, { error: "Unauthorized. Check the Holy Saint bridge API key." });
@@ -292,6 +340,7 @@ const server = http.createServer(async (req, res) => {
 setInterval(() => {
   const now = Date.now();
   for (const [id, job] of jobs) if (job.expiresAt < now) jobs.delete(id);
+  for (const [id, job] of aceJobs) if (now - job.createdAt > JOB_TTL_MS) aceJobs.delete(id);
 }, 60_000).unref();
 
 server.listen(PORT, "0.0.0.0", () => {
