@@ -34,6 +34,14 @@
 <p class="hint" id="groove-note">Preview a four-on-the-floor-inspired African rhythm. Tempo can be adjusted to match your song.</p>
 </section>
 
+<section class="analysis-card mixer-card">
+<div class="section-heading"><div><p class="eyebrow">DAW MIXER</p><h2>Track levels</h2></div><span class="status-dot">Live controls</span></div>
+<p class="hint">Balance the accompaniment groups independently. Changes affect groove preview, full-song rendering and exported stems. These are group faders; individual MIDI/audio clip editing is a later milestone.</p>
+<div class="mixer-grid">
+<label class="mixer-channel"><span>Drums</span><output id="drums-level-value">100%</output><input class="mixer-fader" id="drums-level" data-track="drums" type="range" min="0" max="150" value="100" step="1" aria-label="Drums level"></label><label class="mixer-channel"><span>Bass</span><output id="bass-level-value">100%</output><input class="mixer-fader" id="bass-level" data-track="bass" type="range" min="0" max="150" value="100" step="1" aria-label="Bass level"></label><label class="mixer-channel"><span>Keys / Piano</span><output id="keys-level-value">100%</output><input class="mixer-fader" id="keys-level" data-track="keys" type="range" min="0" max="150" value="100" step="1" aria-label="Keys / Piano level"></label><label class="mixer-channel"><span>Guitar</span><output id="guitar-level-value">100%</output><input class="mixer-fader" id="guitar-level" data-track="guitar" type="range" min="0" max="150" value="100" step="1" aria-label="Guitar level"></label><label class="mixer-channel"><span>Strings</span><output id="strings-level-value">100%</output><input class="mixer-fader" id="strings-level" data-track="strings" type="range" min="0" max="150" value="100" step="1" aria-label="Strings level"></label><label class="mixer-channel"><span>Choir</span><output id="choir-level-value">100%</output><input class="mixer-fader" id="choir-level" data-track="choir" type="range" min="0" max="150" value="100" step="1" aria-label="Choir level"></label>
+</div>
+<button class="secondary-button full-width" id="mixer-reset">Reset track levels</button>
+</section>
 <section class="analysis-card">
 <div class="section-heading"><div><p class="eyebrow">STEP 04</p><h2>Automatic vocal polish</h2></div><span class="status-dot" id="processing-status">Ready</span></div>
 <p class="hint">Create a separate processed WAV with gentle room-noise reduction, wind/plosive control, EQ, compression, subtle room reverb and quiet stereo vocal doubles for a fuller lead. Your original recording is kept safe.</p>
