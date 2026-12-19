@@ -44,7 +44,7 @@ function loadScript(url){
   });
 }
 export class GrooveEngine {
-  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.keyRoot=0;this.keyMode="major";this.melodyNotes=[];this.melodyEvents=[];this.harmonyEnabled=false;this.harmonyCursor=0;this.vocalOnsets=[];this.songLengthBars=0;this.songStartTime=0;this.onsetCursor=0;this.master=null;this.musicBus=null;this.trackBuses=null;this.player=null;this.presets={};}
+  constructor(){this.ctx=null;this.timer=null;this.step=0;this.nextTime=0;this.bpm=112;this.style="afrobeats";this.keyRoot=0;this.keyMode="major";this.melodyNotes=[];this.melodyEvents=[];this.harmonyEnabled=false;this.harmonyCursor=0;this.vocalOnsets=[];this.songLengthBars=0;this.songStartTime=0;this.onsetCursor=0;this.master=null;this.musicBus=null;this.trackBuses=null;this.player=null;this.presets={};this.soloStem="all";}
   setupTrackBuses(ctx){
     const make=(name,{gain=1,pan=0,filter=0,threshold=-20,ratio=2}={})=>{
       const input=ctx.createGain();input.gain.value=gain;
@@ -57,12 +57,12 @@ export class GrooveEngine {
       return input;
     };
     this.trackBuses={
-      drums:make("drums",{gain:.9,threshold:-18,ratio:3}),
-      bass:make("bass",{gain:.86,filter:850,threshold:-22,ratio:2.6}),
-      keys:make("keys",{gain:.82,pan:-.08,threshold:-20,ratio:1.8}),
-      guitar:make("guitar",{gain:.78,pan:.16,threshold:-21,ratio:2}),
-      strings:make("strings",{gain:.58,pan:-.2,threshold:-22,ratio:1.6}),
-      choir:make("choir",{gain:.62,pan:.08,threshold:-22,ratio:1.7})
+      drums:make("drums",{gain:this.soloStem==="all"||this.soloStem==="drums"?.9:0,threshold:-18,ratio:3}),
+      bass:make("bass",{gain:this.soloStem==="all"||this.soloStem==="bass"?.86:0,filter:850,threshold:-22,ratio:2.6}),
+      keys:make("keys",{gain:this.soloStem==="all"||this.soloStem==="keys"?.82:0,pan:-.08,threshold:-20,ratio:1.8}),
+      guitar:make("guitar",{gain:this.soloStem==="all"||this.soloStem==="guitar"?.78:0,pan:.16,threshold:-21,ratio:2}),
+      strings:make("strings",{gain:this.soloStem==="all"||this.soloStem==="strings"?.58:0,pan:-.2,threshold:-22,ratio:1.6}),
+      choir:make("choir",{gain:this.soloStem==="all"||this.soloStem==="choir"?.62:0,pan:.08,threshold:-22,ratio:1.7})
     };
   }
   trackForInstrument(key){
@@ -128,7 +128,7 @@ export class GrooveEngine {
     const glue=ctx.createDynamicsCompressor();glue.threshold.value=-18;glue.knee.value=14;glue.ratio.value=1.8;glue.attack.value=.018;glue.release.value=.22;
     const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-2.5;limiter.knee.value=0;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.12;
     this.master.connect(highpass);highpass.connect(lowShelf);lowShelf.connect(mud);mud.connect(air);air.connect(glue);glue.connect(limiter);limiter.connect(ctx.destination);
-    this.musicBus=ctx.createGain();this.musicBus.gain.value=.78;this.musicBus.connect(this.master);this.setupTrackBuses(ctx);
+    this.musicBus=ctx.createGain();this.musicBus.gain.value=.78;this.musicBus.connect(this.master);this.soloStem=options.soloStem||"all";this.setupTrackBuses(ctx);
     this.bpm=Math.max(40,Math.min(220,Number(options.bpm)||112));
     this.style=options.style||"afrobeats";
     this.keyRoot=((Number(options.keyRoot)||0)%12+12)%12;
@@ -145,7 +145,7 @@ export class GrooveEngine {
       const vocalHighpass=ctx.createBiquadFilter();vocalHighpass.type="highpass";vocalHighpass.frequency.value=65;
       const vocalPresence=ctx.createBiquadFilter();vocalPresence.type="peaking";vocalPresence.frequency.value=3200;vocalPresence.Q.value=.9;vocalPresence.gain.value=.55;
       const vocalComp=ctx.createDynamicsCompressor();vocalComp.threshold.value=-20;vocalComp.knee.value=12;vocalComp.ratio.value=1.7;vocalComp.attack.value=.012;vocalComp.release.value=.18;
-      const vocalGain=ctx.createGain();vocalGain.gain.value=.92;
+      const vocalGain=ctx.createGain();vocalGain.gain.value=(this.soloStem==="all"||this.soloStem==="vocal")?.92:0;
       vocal.connect(vocalHighpass);vocalHighpass.connect(vocalPresence);vocalPresence.connect(vocalComp);vocalComp.connect(vocalGain);vocalGain.connect(this.master);
       const frameSize=Math.max(1,Math.round(sampleRate*.02));
       for(let offset=0;offset<vocalBuffer.length;offset+=frameSize){
@@ -169,7 +169,7 @@ export class GrooveEngine {
         const data=rendered.getChannelData(channel);
         for(let i=0;i<data.length;i++)peak=Math.max(peak,Math.abs(data[i]));
       }
-      if(peak>0.000001){
+      if(peak>0.000001&&options.normalize!==false){
         const gain=Math.min(2.5,Math.pow(10,-1/20)/peak);
         for(let channel=0;channel<rendered.numberOfChannels;channel++){
           const data=rendered.getChannelData(channel);
