@@ -402,8 +402,8 @@ export class GrooveEngine {
     const ctx=this.ctx;
     if(!ctx||ctx.state==="closed")throw new Error("The phone audio engine could not start.");
     if(this.timer)clearInterval(this.timer);
-    this.nextTime=ctx.currentTime+.15;
-    this.songStartTime=this.nextTime;
+    this.songStartTime=ctx.currentTime+.15;
+    this.nextTime=this.songStartTime+(this.beatPhase||0);
     this.step=0;this.harmonyCursor=0;this.onsetCursor=0;
     // Restart the scheduler after resetting its clock. Without this timer,
     // the vocal records but no drum, bass, chord or instrument events are played.
