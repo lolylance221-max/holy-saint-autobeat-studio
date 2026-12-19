@@ -117,14 +117,14 @@ export class GrooveEngine {
     const keys=style==="highlife"?["piano","electricPiano","guitar","cleanGuitar","bass"]:style==="gospel"?["piano","electricPiano","organ","strings","bass"]:style==="amapiano"?["piano","electricPiano","bass","synthBass"]:["piano","electricPiano","guitar","cleanGuitar","bass"];
     await Promise.all([...new Set([...keys,...extraKeys])].map(k=>this.loadPreset(k)));
   }
-  async start({bpm=112,style="afrobeats",keyRoot=0,keyMode="major",melodyNotes=[],melodyEvents=[],harmonyEnabled=false,vocalOnsets=[],durationSeconds=0,trackLevels={},trackControls={}}={}){
+  async start({bpm=112,style="afrobeats",keyRoot=0,keyMode="major",melodyNotes=[],melodyEvents=[],midiNotes=[],harmonyEnabled=false,vocalOnsets=[],durationSeconds=0,trackLevels={},trackControls={}}={}){
     this.stop();
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)throw new Error("Web Audio is not supported in this browser.");
     this.ctx=new Audio();await this.ctx.resume();this.trackLevels={...trackLevels};this.trackControls={...trackControls};
     this.master=this.ctx.createGain();this.master.gain.value=.95;this.master.connect(this.ctx.destination);this.musicBus=this.ctx.createGain();this.musicBus.gain.value=.72;this.musicBus.connect(this.master);this.soloStem="all";this.setupTrackBuses(this.ctx);
-    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.melodySourceOffset=0;this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil(durationSeconds*this.bpm/240)):0;this.step=0;
-    try{await this.loadInstruments(style);if(this.harmonyEnabled)await this.loadPreset("choir");}
+    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.melodySourceOffset=0;this.midiNotes=Array.isArray(midiNotes)?midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil(durationSeconds*this.bpm/240)):0;this.step=0;
+    try{await this.loadInstruments(style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);if(this.harmonyEnabled)await this.loadPreset("choir");}
     catch(error){this.player=null;this.presets={};this.stop();throw error;}
     // Start the arrangement clock only after every required sample has loaded.
     // This keeps vocal melody events and onset accents aligned with playback.
@@ -181,7 +181,7 @@ export class GrooveEngine {
     this.musicBus.connect(convolver);convolver.connect(reverbWet);reverbWet.connect(this.master);
     const delay=ctx.createDelay(1);delay.delayTime.value=.26;const feedback=ctx.createGain();feedback.gain.value=.18;
     const delayWet=ctx.createGain();delayWet.gain.value=delayMix;this.musicBus.connect(delay);delay.connect(feedback);feedback.connect(delay);delay.connect(delayWet);delayWet.connect(this.master);
-    if(Number.isFinite(Number(effects.tone))){const tone=ctx.createBiquadFilter();tone.type="highshelf";tone.frequency.value=5200;tone.gain.value=Math.max(-6,Math.min(6,Number(effects.tone)));this.musicBus.disconnect(this.master);this.musicBus.connect(tone);tone.connect(this.master);tone.connect(convolver);tone.connect(delay);}
+    if(Number.isFinite(Number(effects.tone))){const tone=ctx.createBiquadFilter();tone.type="highshelf";tone.frequency.value=5200;tone.gain.value=Math.max(-6,Math.min(6,Number(effects.tone)));this.musicBus.disconnect();this.musicBus.connect(tone);tone.connect(this.master);tone.connect(convolver);tone.connect(delay);}
     this.setupTrackBuses(ctx);
     this.bpm=Math.max(40,Math.min(220,Number(options.bpm)||112));
     this.style=options.style||"afrobeats";
@@ -231,13 +231,6 @@ export class GrooveEngine {
         vocal.start(when,clip.start,clipDuration);
       }
       const sixteenth=60/this.bpm/4,totalSteps=Math.ceil(duration/sixteenth);
-      const midiLoopSeconds=sixteenth*16;
-      for(const note of this.midiNotes){
-        const instrument=PRESETS[note.instrument]?note.instrument:"piano";
-        const time=this.songStartTime+note.step*sixteenth;
-        const noteDuration=Math.max(.08,Math.min(4,(Number(note.durationBeats)||.5)*60/this.bpm));
-        this.sample(instrument,Math.max(36,Math.min(96,Math.round(note.midi))),time,noteDuration,Math.max(.02,Math.min(1,Number(note.velocity)||.75)));
-      }
       for(let step=0;step<totalSteps;step++){
         this.step=step;
         this.playStep(step%16,this.songStartTime+step*sixteenth,Math.floor(step/16));
@@ -443,6 +436,12 @@ export class GrooveEngine {
   playStep(s,t,bar){
     const elapsed=t-this.songStartTime;
     const chord=this.chordForBar(bar);
+    for(const note of this.midiNotes||[]){
+      if(note.step!==s)continue;
+      const instrument=PRESETS[note.instrument]?note.instrument:"piano";
+      const duration=Math.max(.08,Math.min(4,(Number(note.durationBeats)||.5)*60/this.bpm));
+      this.sample(instrument,Math.max(36,Math.min(96,Math.round(note.midi))),t,duration,Math.max(.02,Math.min(1,Number(note.velocity)||.75)));
+    }
     if(this.harmonyEnabled&&this.melodyEvents.length){
       // Vocal pitch samples are not quantised to the beat grid. Schedule every
       // detected note inside this sixteenth-note window at its real offset.
