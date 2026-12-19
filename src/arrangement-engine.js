@@ -53,9 +53,12 @@ export class GrooveEngine {
     if(!Audio)throw new Error("Web Audio is not supported in this browser.");
     this.ctx=new Audio();await this.ctx.resume();
     this.master=this.ctx.createGain();this.master.gain.value=.95;this.master.connect(this.ctx.destination);this.musicBus=this.ctx.createGain();this.musicBus.gain.value=.72;this.musicBus.connect(this.master);
-    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.step=0;this.nextTime=this.ctx.currentTime+.08;this.songStartTime=this.nextTime;
+    this.bpm=Math.max(40,Math.min(220,Number(bpm)||112));this.style=style;this.keyRoot=((Number(keyRoot)||0)%12+12)%12;this.keyMode=keyMode==="minor"?"minor":"major";this.melodyNotes=Array.isArray(melodyNotes)?melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];this.melodyEvents=Array.isArray(melodyEvents)?melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;this.vocalOnsets=Array.isArray(vocalOnsets)?vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<600).slice(0,160):[];this.onsetCursor=0;this.step=0;
     try{await this.loadInstruments(style);if(this.harmonyEnabled)await this.loadPreset("choir");}
     catch(error){this.player=null;this.presets={};this.stop();throw error;}
+    // Start the arrangement clock only after every required sample has loaded.
+    // This keeps vocal melody events and onset accents aligned with playback.
+    this.nextTime=this.ctx.currentTime+.12;this.songStartTime=this.nextTime;
     this.timer=setInterval(()=>this.schedule(),25);
   }
   stop(){if(this.timer)clearInterval(this.timer);this.timer=null;if(this.ctx){const c=this.ctx;this.ctx=null;c.close().catch(()=>{})}this.player=null;this.presets={};this.musicBus=null;this.master=null;}
