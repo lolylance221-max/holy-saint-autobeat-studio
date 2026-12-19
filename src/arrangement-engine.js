@@ -13,6 +13,20 @@ const PRESETS={
   strings:{url:"0480_GeneralUserGS_sf2_file.js",name:"_tone_0480_GeneralUserGS_sf2_file"},
   choir:{url:"0520_GeneralUserGS_sf2_file.js",name:"_tone_0520_GeneralUserGS_sf2_file"}
 };
+function encodeStudioWav(buffer) {
+  const channels=buffer.numberOfChannels,rate=buffer.sampleRate,frames=buffer.length;
+  const dataSize=frames*channels*2,array=new ArrayBuffer(44+dataSize),view=new DataView(array);
+  const write=(offset,value)=>{for(let i=0;i<value.length;i++)view.setUint8(offset+i,value.charCodeAt(i));};
+  write(0,"RIFF");view.setUint32(4,36+dataSize,true);write(8,"WAVE");write(12,"fmt ");
+  view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);
+  view.setUint32(24,rate,true);view.setUint32(28,rate*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);write(36,"data");view.setUint32(40,dataSize,true);
+  let offset=44;
+  for(let i=0;i<frames;i++)for(let channel=0;channel<channels;channel++){
+    const sample=Math.max(-1,Math.min(1,buffer.getChannelData(channel)[i]));
+    view.setInt16(offset,sample<0?sample*32768:sample*32767,true);offset+=2;
+  }
+  return new Blob([array],{type:"audio/wav"});
+}
 let playerScriptPromise;
 function loadScript(url){
   if(!playerScriptPromise&&url===PLAYER_URL){
@@ -65,6 +79,81 @@ export class GrooveEngine {
     this.timer=setInterval(()=>this.schedule(),25);
   }
   stop(){if(this.timer)clearInterval(this.timer);this.timer=null;if(this.ctx){const c=this.ctx;this.ctx=null;c.close().catch(()=>{})}this.player=null;this.presets={};this.musicBus=null;this.master=null;}
+  async renderMix(blob,options={}) {
+    const Decoder=window.AudioContext||window.webkitAudioContext;
+    const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+    if(!Decoder||!Offline)throw new Error("Offline studio rendering is not supported in this browser. Use the latest Chrome.");
+    this.stop();
+    const decoder=new Decoder();
+    let vocalBuffer;
+    try{vocalBuffer=await decoder.decodeAudioData(await blob.arrayBuffer());}
+    finally{await decoder.close();}
+    const sampleRate=Math.max(44100,Math.min(48000,vocalBuffer.sampleRate||44100));
+    const duration=vocalBuffer.duration,tailSeconds=2.5;
+    if(!Number.isFinite(duration)||duration<=0||duration>600)throw new Error("The vocal must be between 1 second and 10 minutes long.");
+    this.ctx=new Offline(2,Math.ceil((duration+tailSeconds)*sampleRate),sampleRate);
+    const ctx=this.ctx;
+    this.master=ctx.createGain();
+    const highpass=ctx.createBiquadFilter();highpass.type="highpass";highpass.frequency.value=28;
+    const lowShelf=ctx.createBiquadFilter();lowShelf.type="lowshelf";lowShelf.frequency.value=110;lowShelf.gain.value=-.35;
+    const mud=ctx.createBiquadFilter();mud.type="peaking";mud.frequency.value=280;mud.Q.value=.8;mud.gain.value=-.8;
+    const air=ctx.createBiquadFilter();air.type="highshelf";air.frequency.value=10500;air.gain.value=.45;
+    const glue=ctx.createDynamicsCompressor();glue.threshold.value=-18;glue.knee.value=14;glue.ratio.value=1.8;glue.attack.value=.018;glue.release.value=.22;
+    const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-2.5;limiter.knee.value=0;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.12;
+    this.master.connect(highpass);highpass.connect(lowShelf);lowShelf.connect(mud);mud.connect(air);air.connect(glue);glue.connect(limiter);limiter.connect(ctx.destination);
+    this.musicBus=ctx.createGain();this.musicBus.gain.value=.78;this.musicBus.connect(this.master);
+    this.bpm=Math.max(40,Math.min(220,Number(options.bpm)||112));
+    this.style=options.style||"afrobeats";
+    this.keyRoot=((Number(options.keyRoot)||0)%12+12)%12;
+    this.keyMode=options.keyMode==="minor"?"minor":"major";
+    this.melodyNotes=Array.isArray(options.melodyNotes)?options.melodyNotes.filter(n=>Number.isFinite(n)&&n>=36&&n<=96).slice(0,48):[];
+    this.melodyEvents=Array.isArray(options.melodyEvents)?options.melodyEvents.filter(e=>e&&Number.isFinite(e.time)&&Number.isFinite(e.midi)&&e.time>=0&&e.midi>=36&&e.midi<=96).slice(0,160):[];
+    this.harmonyEnabled=!!options.harmonyEnabled;this.harmonyCursor=0;
+    this.vocalOnsets=Array.isArray(options.vocalOnsets)?options.vocalOnsets.filter(n=>Number.isFinite(n)&&n>=0&&n<duration).slice(0,160):[];
+    this.onsetCursor=0;this.songLengthBars=Math.max(1,Math.ceil(duration*this.bpm/240));this.songStartTime=.12;this.step=0;
+    try{
+      await this.loadInstruments(this.style);
+      if(this.harmonyEnabled&&this.melodyEvents.length)await this.loadPreset("choir");
+      const vocal=ctx.createBufferSource();vocal.buffer=vocalBuffer;
+      const vocalHighpass=ctx.createBiquadFilter();vocalHighpass.type="highpass";vocalHighpass.frequency.value=65;
+      const vocalPresence=ctx.createBiquadFilter();vocalPresence.type="peaking";vocalPresence.frequency.value=3200;vocalPresence.Q.value=.9;vocalPresence.gain.value=.55;
+      const vocalComp=ctx.createDynamicsCompressor();vocalComp.threshold.value=-20;vocalComp.knee.value=12;vocalComp.ratio.value=1.7;vocalComp.attack.value=.012;vocalComp.release.value=.18;
+      const vocalGain=ctx.createGain();vocalGain.gain.value=.92;
+      vocal.connect(vocalHighpass);vocalHighpass.connect(vocalPresence);vocalPresence.connect(vocalComp);vocalComp.connect(vocalGain);vocalGain.connect(this.master);
+      const frameSize=Math.max(1,Math.round(sampleRate*.02));
+      for(let offset=0;offset<vocalBuffer.length;offset+=frameSize){
+        const end=Math.min(vocalBuffer.length,offset+frameSize);let energy=0,count=0;
+        for(let channel=0;channel<vocalBuffer.numberOfChannels;channel++){
+          const data=vocalBuffer.getChannelData(channel);
+          for(let i=offset;i<end;i++){energy+=data[i]*data[i];count++;}
+        }
+        const rms=Math.sqrt(energy/Math.max(1,count));
+        this.musicBus.gain.setTargetAtTime(rms>.035?.48:.78,this.songStartTime+offset/sampleRate,.055);
+      }
+      const sixteenth=60/this.bpm/4,totalSteps=Math.ceil(duration/sixteenth);
+      for(let step=0;step<totalSteps;step++){
+        this.step=step;
+        this.playStep(step%16,this.songStartTime+step*sixteenth,Math.floor(step/16));
+      }
+      vocal.start(this.songStartTime);
+      const rendered=await ctx.startRendering();
+      let peak=0;
+      for(let channel=0;channel<rendered.numberOfChannels;channel++){
+        const data=rendered.getChannelData(channel);
+        for(let i=0;i<data.length;i++)peak=Math.max(peak,Math.abs(data[i]));
+      }
+      if(peak>0.000001){
+        const gain=Math.min(2.5,Math.pow(10,-1/20)/peak);
+        for(let channel=0;channel<rendered.numberOfChannels;channel++){
+          const data=rendered.getChannelData(channel);
+          for(let i=0;i<data.length;i++)data[i]*=gain;
+        }
+      }
+      return encodeStudioWav(rendered);
+    }finally{
+      this.ctx=null;this.player=null;this.presets={};this.musicBus=null;this.master=null;this.timer=null;
+    }
+  }
   async exportMix(blob,options={}) {
     if(!window.MediaRecorder)throw new Error("Audio export recording is not supported in this browser.");
     const Decoder=window.AudioContext||window.webkitAudioContext;
