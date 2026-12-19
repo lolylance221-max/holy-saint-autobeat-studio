@@ -1,6 +1,7 @@
 import "./styles.css";
 import { analyseAudio } from "./audio-analysis.js";
 import { GrooveEngine } from "./arrangement-engine.js";
+import JSZip from "jszip";
 import { processVocal, correctVocalPitch } from "./vocal-processing.js";
 const $ = id => document.getElementById(id);
 function updateConnectionStatus(){
@@ -133,6 +134,39 @@ mixButton.addEventListener("click",async()=>{
     $("mix-status").textContent="Mix export failed";
     $("mix-note").textContent=error.message||"Try again in Chrome with the page kept open.";
   }finally{mixButton.disabled=false;}
+});
+
+
+const stemsButton=$("stems-button"),stemsDownload=$("stems-download");
+stemsButton.addEventListener("click",async()=>{
+  if(!recordingBlob){$("mix-status").textContent="Record a vocal first";$("mix-note").textContent="Record and analyse a vocal before exporting multitrack stems.";return;}
+  if(!hasAnalysis)await runAnalysis();
+  stemsButton.disabled=true;mixButton.disabled=true;
+  $("mix-status").textContent="Preparing multitrack stems…";
+  $("mix-note").textContent="The studio is rendering each part separately. This can take several minutes on a phone. Keep this page open.";
+  try{
+    const polished=await processVocal(recordingBlob);
+    const style=activeStyle();
+    const base={bpm:lastTempo,style,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets};
+    const names=["vocal","drums","bass","keys","guitar","strings"];
+    if(base.harmonyEnabled)names.push("choir");
+    const zip=new JSZip();
+    for(let i=0;i<names.length;i++){
+      const stem=names[i];
+      $("mix-status").textContent="Rendering stem "+(i+1)+" of "+names.length+": "+stem;
+      const blob=await grooveEngine.renderMix(polished,{...base,soloStem:stem,normalize:false});
+      zip.file("Holy-Saint-"+stem+".wav",blob);
+    }
+    $("mix-status").textContent="Packaging stems…";
+    const archive=await zip.generateAsync({type:"blob",compression:"STORE"});
+    const url=URL.createObjectURL(archive);
+    stemsDownload.href=url;stemsDownload.download="holy-saint-multitrack-stems.zip";stemsDownload.hidden=false;
+    $("mix-status").textContent="Multitrack stems ready";
+    $("mix-note").textContent="Separate WAV files are ready for vocal, drums, bass, keys, guitar, strings"+(base.harmonyEnabled?" and choir":"")+". Stem levels are kept unnormalised so they can be imported together into a DAW.";
+  }catch(error){
+    grooveEngine.stop();$("mix-status").textContent="Stem export failed";
+    $("mix-note").textContent=error.message||"The phone may have run out of memory. Try a shorter recording.";
+  }finally{stemsButton.disabled=false;mixButton.disabled=false;}
 });
 
 recordButton.addEventListener("click",startRecording);stopButton.addEventListener("click",stopRecording);analyseButton.addEventListener("click",runAnalysis);
