@@ -28,6 +28,8 @@ jobs:
         run: npm install
       - name: Check bridge server syntax
         run: node --check server/index.js
+      - name: Run automated producer tests
+        run: npm test
       - name: Build app
         run: npm run build
       - name: Upload Pages artifact
