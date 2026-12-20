@@ -32,6 +32,7 @@ async function checkProvider() {
       say("provider-state", "API key needed");
       say("credit-note", "The neural engine is ready to connect, but the KIE_API_KEY secret has not yet been added to the studio server. No generation will run until it is configured.");
       setConnection("CLOUD NOT CONFIGURED");
+      $("build").disabled = true;
       return;
     }
     say("provider-state", "Kie.ai connected");
@@ -43,6 +44,7 @@ async function checkProvider() {
     say("provider-state", "Cloud unavailable");
     say("credit-note", error.message + " The Render bridge may be waking up; refresh in a moment.");
     setConnection("CLOUD OFFLINE");
+    $("build").disabled = true;
   }
 }
 
