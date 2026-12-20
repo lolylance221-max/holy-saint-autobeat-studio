@@ -1,168 +1,48 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101323"><meta name="description" content="Holy Saint AutoBeat Studio — record vocals and build a production workflow.">
-<link rel="manifest" href="manifest.webmanifest"><title>Holy Saint AutoBeat Studio</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090d18">
+<meta name="description" content="Holy Saint Studio — vocal-first music production.">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>Holy Saint Studio</title>
 </head>
 <body>
-<div id="app">
-<header class="topbar"><div class="brand-mark">HS</div><div><strong>HOLY SAINT</strong><span> AUTOBEAT STUDIO</span></div><span class="offline-pill" id="connection-status">Checking…</span></header>
-<main class="studio">
-<section class="intro"><p class="eyebrow">YOUR VOCAL. YOUR SOUND.</p><h1>Start with your voice.</h1><p class="subhead">Record your singing. The studio automatically analyses its rhythm and prepares an accompaniment.</p></section>
-<section class="record-card">
-<div class="section-heading"><div><p class="eyebrow">STEP 01</p><h2>Vocal recording</h2></div><span class="status-dot" id="recording-status">Ready</span></div>
-<div class="meter"><div id="input-meter"></div></div><div class="timer" id="timer">00:00</div>
-<div class="record-actions"><button class="record-button" id="record-button"><span></span> Record my song</button><button class="secondary-button" id="stop-button" disabled>Finish recording</button></div>
-<label class="secondary-button full-width import-audio" for="audio-file">Choose vocal recording from my phone</label><input id="audio-file" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.webm,.flac" hidden>
-<p class="hint import-guide">Already sent your vocal in ChatGPT? Download the audio attachment to your phone first. Then tap the button above and choose the recording from <strong>Downloads</strong> or your Files app. The studio will analyse it automatically. Audio files up to 150 MB are supported.</p>
-<p class="hint" id="record-hint">You can record with your microphone or choose an existing vocal recording from your phone.</p>
-<div class="project-session">
-<label class="control-label" for="project-name">Project name</label>
-<input id="project-name" class="project-name" type="text" maxlength="70" value="My Holy Saint Project" placeholder="Name this project">
-<div class="project-actions"><button class="secondary-button" id="save-project">Save project</button><button class="secondary-button" id="load-project">Load saved project</button></div><div class="project-actions"><button class="secondary-button" id="export-project">Export project backup</button><button class="secondary-button" id="import-project">Import project backup</button></div><input id="project-backup-file" type="file" accept=".zip,application/zip" hidden>
-<p class="hint" id="project-status">Save your vocal and current studio settings on this device. Export a ZIP backup to move projects between devices.</p>
-</div>
-<audio id="playback" controls hidden></audio><a id="download-link" class="download-link" hidden download="holy-saint-vocal-take.webm">Download vocal take</a>
+<div class="app-shell">
+<header class="topbar"><a class="brand" href="./"><span class="brand-icon">HS</span><span><b>HOLY SAINT</b><small> MUSIC STUDIO</small></span></a><span id="connection" class="connection">ONLINE</span></header>
+<main>
+<section class="hero"><p class="eyebrow">VOCAL-FIRST PRODUCTION</p><h1>Your voice.<br><em>Your sound.</em></h1><p>Bring your vocal. Build a musical backing track around it. Keep your original take safe.</p></section>
+<section class="panel">
+<div class="panel-head"><div><span class="step">01 / INPUT</span><h2>Bring your vocal</h2></div><span id="input-state" class="state">Waiting for audio</span></div>
+<div class="input-actions"><label class="button primary" for="vocal-file">Choose audio from phone</label><input id="vocal-file" type="file" accept="audio/*" hidden><button id="record" class="button secondary">● Record voice</button><button id="stop-record" class="button secondary" disabled>Finish</button></div>
+<p class="muted">MP3, WAV, M4A, AAC, OGG or a microphone recording. Your file stays in this browser.</p>
+<div id="source-name" class="source-name">No vocal loaded</div>
+<audio id="source-player" controls hidden></audio>
 </section>
-<section class="analysis-card generative-ai-card">
-<div class="section-heading"><div><p class="eyebrow">FULL GENERATIVE MUSIC MODEL</p><h2>ACE-Step 1.5 · AI Music Producer</h2></div><span class="status-dot" id="generative-status">Ready</span></div>
-<p class="hint">Upload or record your lead vocal above. The studio securely forwards your recording through its bridge to ACE-Step's source-audio Cover API, waits for the generated audio, and imports it into your arrangement automatically. Your original vocal remains a separate track. Important: this public Space currently exposes Cover mode, not its dedicated Complete mode. This experimental method may reinterpret parts of the source melody; it is not guaranteed to isolate a perfect backing track. Free GPU access can queue or be temporarily unavailable.</p>
-<label class="control-label" for="generative-style">Describe the production you want</label>
-<textarea id="generative-style" class="studio-textarea" rows="4">Nigerian Afro-gospel Amapiano, energetic log drums, warm gospel piano chords, deep melodic bass, strong kick and clap, bright syncopated shakers, uplifting strings and melodic fills. Build a proper instrumental intro before the lead vocal enters. Keep the lead vocal clear; instrumental backing only.</textarea>
-<button class="record-button full-width" id="generate-ai-accompaniment" type="button" disabled>✦ Generate accompaniment around my vocal</button>
-<button class="secondary-button full-width" id="use-local-producer" type="button">Use free on-device producer instead</button>
-<audio id="ai-generated-preview" controls hidden></audio>
-<p class="hint" id="ai-generation-note">Record or import your vocal first. The studio will send it directly to the model and return the generated backing track here—no separate manual download/import step.</p>
+<section class="panel">
+<div class="panel-head"><div><span class="step">02 / ANALYSIS</span><h2>Understand the song</h2></div><button id="analyse" class="text-button" disabled>Reanalyse</button></div>
+<div class="metrics"><div><small>Tempo</small><strong id="tempo">—</strong></div><div><small>Key estimate</small><strong id="key">—</strong></div><div><small>Length</small><strong id="duration">—</strong></div><div><small>Vocal attacks</small><strong id="attacks">—</strong></div></div>
+<p id="analysis-note" class="muted">Load a vocal to estimate tempo, pitch and phrase timing. Vocal key detection is an estimate, not a guaranteed chord chart.</p>
 </section>
-<section class="analysis-card">
-<div class="section-heading"><div><p class="eyebrow">STEP 02</p><h2>Vocal analysis</h2></div><span class="status-dot" id="analysis-status">Waiting for recording</span></div>
-<button class="secondary-button full-width" id="analyse-button" disabled>Reanalyse vocal</button>
-<div class="metrics"><div class="metric"><span>Estimated tempo</span><strong id="tempo-value">— <small>BPM</small></strong></div><div class="metric"><span>Pitch centre</span><strong id="pitch-value">—</strong></div><div class="metric"><span>Estimated key</span><strong id="key-value">—</strong></div><div class="metric"><span>Signal length</span><strong id="length-value">—</strong></div></div>
-<p class="hint" id="analysis-note">The studio estimates notes and key from your vocal. Chords are suggested from the estimated key, not directly confirmed from the vocal alone.</p><p class="hint" id="melody-value">Melody notes will appear here after analysis.</p><p class="hint" id="chord-value">Suggested chord progression will appear here after analysis.</p>
+<section class="panel producer">
+<div class="panel-head"><div><span class="step">03 / PRODUCTION</span><h2>Build the backing</h2></div><span class="state ready">Local engine</span></div>
+<label class="field-label" for="style">Production style</label><select id="style"><option value="afrobeats">Afrobeats — punchy bounce</option><option value="amapiano">Amapiano — log-drum groove</option><option value="gospel">African Gospel — uplifting drive</option><option value="highlife">Highlife — bright rhythmic feel</option></select>
+<label class="field-label" for="bpm">Tempo <output id="bpm-value">112 BPM</output></label><input id="bpm" type="range" min="70" max="160" value="112">
+<label class="field-label" for="energy">Energy <output id="energy-value">75%</output></label><input id="energy" type="range" min="35" max="100" value="75">
+<label class="check-row"><input id="auto-tempo" type="checkbox" checked> Use detected tempo when available</label>
+<button id="build" class="button primary full" disabled>Build accompaniment</button>
+<p class="muted">This rebuilt version uses an on-device arranger and synthesised instruments. It does not depend on Hugging Face credits or a paid API. It is not a neural music-generation model; the backing is generated locally from your tempo and vocal timing.</p>
+<div id="build-state" class="notice">Load your vocal first. The backing begins with an instrumental lead-in, then your original vocal enters.</div>
 </section>
-<section class="arrangement-card">
-<div class="section-heading"><div><p class="eyebrow">STEP 03</p><h2>African Beat Builder</h2></div><span class="status-dot" id="groove-status">Ready to build</span></div>
-<p class="hint">Your on-device AI Producer studies the vocal tempo, attack density, melody range and phrase gaps, then chooses an African style and builds a strong, steady beat around the singer. No paid AI API key is required. The instrument sounds are generated locally by the studio engine.</p>
-<label class="control-label" for="groove-style">African sound</label><select id="groove-style" class="studio-select"><option value="auto" selected>AI Producer — choose the sound automatically</option><option value="afrobeats">Afrobeats — bounce and percussion</option><option value="amapiano">Amapiano — log-drum-inspired bass</option><option value="highlife">Highlife — bright guitar-style rhythm</option><option value="gospel">African Gospel — powerful worship beat</option></select>
-<label class="control-label" for="groove-tempo">Tempo <strong id="groove-tempo-value">112 BPM</strong></label><input id="groove-tempo" class="tempo-slider" type="range" min="40" max="220" value="112" disabled>
-<label class="control-label" for="harmony-enabled"><input id="harmony-enabled" type="checkbox"> Add experimental soprano, alto and tenor choir harmonies</label><p class="hint">Uses the detected single-note melody to create three sampled choir parts. Results depend on melody and key accuracy; these are choir-instrument harmonies, not separate human singers.</p>
-<div class="groove-actions"><button class="record-button" id="groove-play">▶ Preview beat</button><button class="secondary-button" id="groove-stop" disabled>Stop</button></div><button class="secondary-button full-width" id="match-vocal-button">✦ AI PRODUCER: Build a beat around my vocal</button>
-<p class="hint" id="groove-note">AI Producer will analyse your vocal and build a steady, energetic beat around its timing. Choose Auto to let it select the style, or choose a style yourself.</p>
-</section>
-
-<section class="analysis-card timeline-card">
-<div class="section-heading"><div><p class="eyebrow">DAW EDITOR · MULTI-CLIP VOCAL TRACK</p><h2>Vocal timeline</h2></div><span class="status-dot">Clip editing</span></div>
-<p class="hint">Select a clip, move or trim it, then place the playhead inside it and split it. Every clip is rendered at its timeline position in the final mix and stems.</p>
-<canvas id="timeline-waveform" width="900" height="110" aria-label="Vocal multi-clip timeline"></canvas><h3 class="subsection-title">Full arrangement lanes</h3><p class="hint">Every vocal and imported audio track appears here. Tap an audio lane to move its start position.</p><canvas id="multitrack-timeline" width="900" height="180" aria-label="Multitrack arrangement timeline"></canvas>
-<div id="clip-list" class="clip-list" aria-label="Vocal clips"></div>
-<p class="hint" id="clip-range-label">Record or import a vocal to create your first clip.</p>
-<div class="clip-actions"><button class="secondary-button" id="clip-split" type="button">Split at playhead</button><button class="secondary-button" id="clip-delete" type="button">Delete selected</button><button class="secondary-button" id="clip-reset" type="button">Reset clips</button></div>
-<label class="control-label" for="clip-trim-in">Selected clip trim start <output id="clip-in-value"></output></label><input id="clip-trim-in" class="tempo-slider" type="range" min="0" max="1" step="0.01" value="0">
-<label class="control-label" for="clip-trim-out">Selected clip trim end <output id="clip-out-value"></output></label><input id="clip-trim-out" class="tempo-slider" type="range" min="0.1" max="1" step="0.01" value="1">
-<label class="control-label" for="clip-move">Selected clip position <strong>seconds</strong></label><input id="clip-move" class="tempo-slider" type="range" min="0" max="30" step="0.1" value="0">
-</section>
-<section class="analysis-card mixer-card">
-<div class="section-heading"><div><p class="eyebrow">DAW MIXER</p><h2>Track levels</h2></div><span class="status-dot">Live controls</span></div>
-<p class="hint">Balance each instrument, then set the lead vocal and complete backing level. The final mix also adjusts vocal gain and ducks the beat under stronger singing.</p>\n<div class="master-balance"><label class="control-label" for="vocal-master-level">Lead vocal <output id="vocal-master-value">100%</output></label><input id="vocal-master-level" class="tempo-slider" type="range" min="50" max="150" value="100"><label class="control-label" for="beat-master-level">Backing beat <output id="beat-master-value">100%</output></label><input id="beat-master-level" class="tempo-slider" type="range" min="0" max="150" value="100"></div>
-<div class="mixer-grid">
-<label class="mixer-channel"><span>Drums</span><output id="drums-level-value">100%</output><input class="mixer-fader" id="drums-level" data-track="drums" type="range" min="0" max="150" value="100" step="1" aria-label="Drums level"></label><div class="channel-controls"><button type="button" class="channel-toggle" data-mute="drums" aria-pressed="false">Mute</button><button type="button" class="channel-toggle" data-solo="drums" aria-pressed="false">Solo</button><label class="pan-control">Pan <input type="range" min="-100" max="100" value="0" step="1" data-pan="drums" aria-label="Drums pan"></label></div><label class="mixer-channel"><span>Bass</span><output id="bass-level-value">100%</output><input class="mixer-fader" id="bass-level" data-track="bass" type="range" min="0" max="150" value="100" step="1" aria-label="Bass level"></label><div class="channel-controls"><button type="button" class="channel-toggle" data-mute="bass" aria-pressed="false">Mute</button><button type="button" class="channel-toggle" data-solo="bass" aria-pressed="false">Solo</button><label class="pan-control">Pan <input type="range" min="-100" max="100" value="0" step="1" data-pan="bass" aria-label="Bass pan"></label></div><label class="mixer-channel"><span>Keys / Piano</span><output id="keys-level-value">100%</output><input class="mixer-fader" id="keys-level" data-track="keys" type="range" min="0" max="150" value="100" step="1" aria-label="Keys / Piano level"></label><div class="channel-controls"><button type="button" class="channel-toggle" data-mute="keys" aria-pressed="false">Mute</button><button type="button" class="channel-toggle" data-solo="keys" aria-pressed="false">Solo</button><label class="pan-control">Pan <input type="range" min="-100" max="100" value="0" step="1" data-pan="keys" aria-label="Keys / Piano pan"></label></div><label class="mixer-channel"><span>Guitar</span><output id="guitar-level-value">100%</output><input class="mixer-fader" id="guitar-level" data-track="guitar" type="range" min="0" max="150" value="100" step="1" aria-label="Guitar level"></label><div class="channel-controls"><button type="button" class="channel-toggle" data-mute="guitar" aria-pressed="false">Mute</button><button type="button" class="channel-toggle" data-solo="guitar" aria-pressed="false">Solo</button><label class="pan-control">Pan <input type="range" min="-100" max="100" value="0" step="1" data-pan="guitar" aria-label="Guitar pan"></label></div><label class="mixer-channel"><span>Strings</span><output id="strings-level-value">100%</output><input class="mixer-fader" id="strings-level" data-track="strings" type="range" min="0" max="150" value="100" step="1" aria-label="Strings level"></label><div class="channel-controls"><button type="button" class="channel-toggle" data-mute="strings" aria-pressed="false">Mute</button><button type="button" class="channel-toggle" data-solo="strings" aria-pressed="false">Solo</button><label class="pan-control">Pan <input type="range" min="-100" max="100" value="0" step="1" data-pan="strings" aria-label="Strings pan"></label></div><label class="mixer-channel"><span>Choir</span><output id="choir-level-value">100%</output><input class="mixer-fader" id="choir-level" data-track="choir" type="range" min="0" max="150" value="100" step="1" aria-label="Choir level"></label><div class="channel-controls"><button type="button" class="channel-toggle" data-mute="choir" aria-pressed="false">Mute</button><button type="button" class="channel-toggle" data-solo="choir" aria-pressed="false">Solo</button><label class="pan-control">Pan <input type="range" min="-100" max="100" value="0" step="1" data-pan="choir" aria-label="Choir pan"></label></div>
-<label class="mixer-channel"><span>Extra audio</span><output id="audio-level-value">100%</output><input class="mixer-fader" id="audio-level" data-track="audio" type="range" min="0" max="150" value="100" step="1" aria-label="Extra audio level"></label><div class="channel-controls"><button type="button" class="channel-toggle" data-mute="audio" aria-pressed="false">Mute</button><button type="button" class="channel-toggle" data-solo="audio" aria-pressed="false">Solo</button><label class="pan-control">Pan <input type="range" min="-100" max="100" value="0" step="1" data-pan="audio" aria-label="Extra audio pan"></label></div>
-</div>
-<button class="secondary-button full-width" id="mixer-reset">Reset track levels</button>
-</section>
-<section class="analysis-card">
-<div class="section-heading"><div><p class="eyebrow">MULTITRACK RECORDING</p><h2>Additional audio tracks</h2></div><span class="status-dot">Separate takes</span></div>
-<p class="hint">Record another microphone take or import backing vocals, instruments and ad-libs. Each track has its own timeline position and level and is included in the final render and audio stem.</p>
-<div class="record-actions"><button class="record-button" id="record-track-button" type="button">＋ Record extra track</button><button class="secondary-button" id="stop-track-button" type="button" disabled>Stop track</button></div>
-<label class="secondary-button full-width import-audio" for="audio-track-files">Import additional audio tracks</label><input id="audio-track-files" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac" multiple hidden>
-<div id="audio-track-list" class="audio-track-list"></div>
-<p class="hint" id="audio-track-status">Extra tracks are recorded separately from your main vocal. Use headphones to prevent backing audio leaking into a new microphone take.</p>
-</section>
-<section class="analysis-card channel-rack-card">
-<div class="section-heading"><div><p class="eyebrow">FL STUDIO WORKFLOW</p><h2>Channel Rack · Drum Sequencer</h2></div><span class="status-dot" id="rack-status">16-step pattern</span></div>
-<p class="hint">Build your own drum pattern. Tap the steps to switch each sound on or off. This pattern controls the kick, snare, hats and shaker in your beat.</p>
-<div class="rack-toolbar"><button class="secondary-button" id="rack-clear" type="button">Clear pattern</button><button class="secondary-button" id="rack-default" type="button">Restore style pattern</button></div>
-<div id="channel-rack" class="channel-rack" aria-label="Drum channel rack"></div>
-<p class="hint" id="rack-count">Edit kick, snare, closed hi-hat and shaker steps.</p>
-</section>
-<section class="analysis-card">
-<div class="section-heading"><div><p class="eyebrow">MIDI ARRANGEMENT</p><h2>Piano roll and instrument notes</h2></div><span class="status-dot">16-step sequencer</span></div>
-<p class="hint">Tap the grid to add or remove notes. Choose a sampled instrument, then render the pattern with your vocal and African beat.</p>
-<label class="control-label" for="midi-instrument">Instrument</label><select id="midi-instrument" class="studio-select"><option value="piano">Grand piano</option><option value="electricPiano">Electric piano</option><option value="organ">Organ</option><option value="nylonGuitar">Nylon guitar</option><option value="cleanGuitar">Clean electric guitar</option><option value="strings">Strings</option><option value="flute">Flute</option><option value="sax">Soprano sax</option><option value="violin">Violin</option><option value="cello">Cello</option><option value="trumpet">Trumpet</option><option value="clarinet">Clarinet</option><option value="oboe">Oboe</option><option value="churchOrgan">Church organ</option><option value="accordion">Accordion</option><option value="vibraphone">Vibraphone</option><option value="marimba">Marimba</option><option value="harmonica">Harmonica</option><option value="synthStrings">Synth strings</option></select>
-<p class="hint">The piano roll now spans four bars. Tap a cell to add or remove a note. Imported MIDI notes are converted into the same four-bar pattern.</p>
-<canvas id="midi-roll" width="1200" height="360" aria-label="Four-bar MIDI piano roll, two octaves"></canvas>
-<div class="clip-actions"><button class="secondary-button" id="midi-clear" type="button">Clear MIDI notes</button><button class="secondary-button" id="midi-export" type="button">Export MIDI file</button><label class="secondary-button import-audio" for="midi-import-file">Import MIDI file</label><span class="hint" id="midi-note-count">0 notes</span></div><input id="midi-import-file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden><p class="hint" id="midi-file-status">MIDI import/export uses standard .mid files. The studio plays up to four bars of MIDI notes.</p>
-</section>
-<section class="analysis-card">
-<div class="section-heading"><div><p class="eyebrow">EFFECTS RACK</p><h2>Mix effects</h2></div><span class="status-dot">Adjustable sends</span></div>
-<label class="control-label" for="effect-reverb">Room / hall reverb <output id="effect-reverb-value">12%</output></label><input id="effect-reverb" class="tempo-slider" type="range" min="0" max="50" value="12">
-<label class="control-label" for="effect-delay">Stereo delay <output id="effect-delay-value">8%</output></label><input id="effect-delay" class="tempo-slider" type="range" min="0" max="45" value="8">
-<label class="control-label" for="effect-tone">Air / brightness <output id="effect-tone-value">0 dB</output></label><input id="effect-tone" class="tempo-slider" type="range" min="-6" max="6" value="0"><label class="control-label" for="effect-bass">Low EQ <output id="effect-bass-value">0 dB</output></label><input id="effect-bass" class="tempo-slider" type="range" min="-6" max="6" value="0"><label class="control-label" for="effect-mid">Mid EQ <output id="effect-mid-value">0 dB</output></label><input id="effect-mid" class="tempo-slider" type="range" min="-6" max="6" value="0"><label class="control-label" for="effect-treble">High EQ <output id="effect-treble-value">0 dB</output></label><input id="effect-treble" class="tempo-slider" type="range" min="-6" max="6" value="0">
-<p class="hint">These are creative mix sends and a high-shelf tone control. Listen on headphones and speakers; these controls do not replace detailed channel EQ or mastering.</p>
-</section>
-<section class="analysis-card">
-<div class="section-heading"><div><p class="eyebrow">STEP 04</p><h2>Automatic vocal polish</h2></div><span class="status-dot" id="processing-status">Ready</span></div>
-<p class="hint">Create a separate processed WAV with gentle room-noise reduction, wind/plosive control, EQ, compression, subtle room reverb and quiet stereo vocal doubles for a fuller lead. Your original recording is kept safe.</p>
-<button class="record-button full-width" id="process-vocal-button">✨ Automatically polish my vocal</button>
-<audio id="processed-playback" controls hidden></audio>
-<a id="processed-download" class="download-link" hidden>Download processed vocal (WAV)</a>
-<p class="hint" id="processing-note">The stereo doubles are short delayed copies of your lead, not separately performed singers or true soprano/alto/tenor harmonies. Wind and breath reduction is gentle; keep the microphone slightly off-axis and use a pop filter when possible. True harmony generation needs more reliable melody tracking and is a later engine feature.</p>
-</section>
-<section class="analysis-card">
-<div class="section-heading"><div><p class="eyebrow">STEP 05</p><h2>Automatic pitch tuning</h2></div><span class="status-dot" id="tuning-status">Ready</span></div>
-<p class="hint">Use the estimated key from your vocal analysis to gently move clear, single-note singing toward the nearest scale notes. Analyse your vocal first. Your original recording remains unchanged.</p>
-<button class="record-button full-width" id="tune-vocal-button">♫ Automatically tune my vocal</button>
-<audio id="tuned-playback" controls hidden></audio>
-<a id="tuned-download" class="download-link" hidden>Download tuned vocal (WAV)</a>
-<p class="hint" id="tuning-note">This is an experimental pitch tuner, not studio-grade correction. Review the result for artifacts, especially with vibrato, harmonies or noisy recordings.</p>
-</section>
-<section class="analysis-card vocal-ai-card">
-<div class="section-heading"><div><p class="eyebrow">VOCAL AI STUDIO</p><h2>Polish, tune & strengthen my voice</h2></div><span class="status-dot" id="vocal-ai-status">Ready</span></div>
-<p class="hint">Keep your natural singing character while smoothing loud and quiet phrases, correcting notes toward the detected song key and strengthening the lead vocal. Your original take stays untouched.</p>
-<label class="control-label" for="vocal-ai-mode">Correction style</label>
-<select id="vocal-ai-mode" class="studio-select"><option value="natural">Natural — gentle, expressive correction</option><option value="tight">Tight — stronger pitch correction and vocal levelling</option></select>
-<button class="record-button full-width" id="vocal-ai-process">✨ Create my polished vocal</button>
-<audio id="vocal-ai-playback" controls hidden></audio>
-<a id="vocal-ai-download" class="download-link" hidden>Download polished vocal (WAV)</a>
-<p class="hint" id="vocal-ai-note">Analyse a clear solo vocal first. This first pass smooths levels, applies pitch correction and vocal compression. Precise syllable-by-syllable time-warp alignment is a separate advanced feature and is not claimed by this pass.</p>
-</section>
-<section class="analysis-card mix-card">
-<div class="section-heading"><div><p class="eyebrow">AUTOMATIC PRODUCTION</p><h2>Your finished song</h2></div><span class="status-dot" id="mix-status">Ready</span></div>
-<p class="hint">AI Producer analyses your vocal, chooses the arrangement, builds a vocal-aligned beat, then mixes and prepares the song for download.</p>
-<button class="record-button full-width" id="mix-song-button">AI Producer — Produce my finished song</button>
-<button class="secondary-button full-width" id="stems-button">Export separate instrument and vocal stems</button>
-<a id="stems-download" class="download-link" hidden>Download multitrack stems (ZIP)</a>
-<audio id="mix-playback" controls hidden></audio>
-<a id="mix-download" class="download-link" hidden>Download mixed song (WAV)</a>
-<button class="secondary-button full-width" id="export-mp3" type="button" disabled>Export MP3 (192 kbps)</button>
-<a id="mp3-download" class="download-link" hidden>Download mixed song (MP3)</a>
-<p class="hint" id="mix-note">Record a vocal first. Automatic mastering is a conservative first pass, not a substitute for listening checks or professional mastering.</p>
-</section>
-<section class="next-card">
-<p class="eyebrow">ROADMAP · BUILD 0.5 FEATURE PASS</p>
-<h2>What is now in the studio</h2>
-<p>This build adds working first versions of the major roadmap areas. These are practical production tools, not a claim that the app is already a finished professional DAW.</p>
-<ul>
-<li><strong>Arrangement view:</strong> a lane overview for the main vocal and imported audio tracks. Tap an audio lane to change its start position; detailed vocal clip trim/split tools remain available above.</li>
-<li><strong>Four-bar MIDI:</strong> a four-bar piano roll with MIDI file import and export. Notes play through the selected sampled instrument.</li>
-<li><strong>Mixer and EQ:</strong> group faders, mute, solo, pan, bus compression, reverb, delay and adjustable low/mid/high tone shaping.</li>
-<li><strong>Music analysis:</strong> tempo, key and melody estimates plus basic chord suggestions inferred from the detected vocal notes.</li>
-<li><strong>Vocal production:</strong> experimental vocal polish, scale-based tuning and sampled choir harmonies.</li>
-<li><strong>Expanded sounds:</strong> additional GeneralUser GS-derived instruments including strings, brass, woodwinds, accordion and mallet sounds.</li>
-<li><strong>Export and projects:</strong> WAV, MP3, stems, project backup and the Android debug-build workflow.</li>
-</ul>
-<h3>Remaining before a proper release</h3>
-<ul>
-<li>Full waveform editing for every audio lane, with audio-clip split, fade handles and automation.</li>
-<li>Per-channel effect inserts and automation lanes rather than only group processing.</li>
-<li>More reliable polyphonic chord recognition and higher-quality vocal pitch/harmony processing.</li>
-<li>Premium-quality sample choices, dependable offline sample caching and memory optimisation for long sessions.</li>
-<li>Real-device testing of recording, playback, MIDI, mixing and exports, followed by a signed Android release build.</li>
-</ul>
-<p class="hint">The first feature pass is committed. The remaining items above require deeper engineering, real-phone listening tests and Android release credentials; they are not marked as complete.</p>
+<section class="panel">
+<div class="panel-head"><div><span class="step">04 / LISTEN & EXPORT</span><h2>Your finished mix</h2></div><span id="mix-state" class="state">Not built yet</span></div>
+<audio id="mix-player" controls hidden></audio>
+<div class="export-actions"><button id="download" class="button secondary" disabled>Download WAV mix</button><button id="download-backing" class="button secondary" disabled>Download backing only</button></div>
+<p class="muted">The original vocal is kept as a separate layer and placed after the instrumental intro. Export is a standard WAV file.</p>
 </section>
 </main>
-<footer>HOLY SAINT AUTOBEAT STUDIO <span>ENGINE BUILD · 0.4.0</span></footer>
-</div><script type="module" src="/src/main.js"></script>
+<footer><span>HOLY SAINT STUDIO</span><span>Built for the music</span></footer>
+</div>
+<script type="module" src="./src/clean-studio.js"></script>
 </body></html>
