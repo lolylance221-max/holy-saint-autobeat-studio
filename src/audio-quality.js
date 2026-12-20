@@ -29,7 +29,7 @@ export async function inspectWavBlob(blob) {
       const sample = view.getInt16(dataOffset + frame * blockAlign + channel * 2, true) / 32768;
       const magnitude = Math.abs(sample);
       if (magnitude > peak) peak = magnitude;
-      if (magnitude >= 0.99997) clippedSamples++;
+      if (sample >= 32767 / 32768 || sample <= -1) clippedSamples++;
       sumSquares += sample * sample; sum += sample; count++;
     }
   }
