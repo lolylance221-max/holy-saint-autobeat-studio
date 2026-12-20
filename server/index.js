@@ -66,10 +66,18 @@ async function runAceGeneration(job, input) {
     job.status = "generating";
     const result = await app.predict("/generation_wrapper", values);
     const resultData = Array.isArray(result?.data) ? result.data : [];
-    // ACE-Step exposes its consolidated generated-file list at output index 8.
-    // The first eight outputs are individual player slots and may be empty.
-    const audioRef = findAudioRef(resultData[8]) || findAudioRef(resultData.slice(0, 8));
-    if (!audioRef) throw new Error("ACE-Step finished but did not return an audio file.");
+    // Gradio output ordering can change with Space UI versions; scan every output.
+    const audioRef = findAudioRef(resultData);
+    if (!audioRef) {
+      const shape = resultData.map((item, index) => {
+        if (item == null) return index + ":null";
+        if (typeof item === "string") return index + ":string";
+        if (Array.isArray(item)) return index + ":array(" + item.length + ")";
+        if (typeof item === "object") return index + ":object(" + Object.keys(item).slice(0, 12).join(",") + ")";
+        return index + ":" + typeof item;
+      }).join("; ");
+      throw new Error("ACE-Step returned " + resultData.length + " outputs but no downloadable audio path was found. Output shape: " + (shape || "empty response"));
+    }
     const modelBase = "https://ace-music-ace-step-v1-5.hf.space";
     let audioUrl = audioRef.url || audioRef.path;
     if (audioUrl.startsWith("/tmp/")) audioUrl = modelBase + "/gradio_api/file=" + encodeURIComponent(audioUrl);
