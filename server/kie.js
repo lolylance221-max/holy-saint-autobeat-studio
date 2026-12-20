@@ -162,13 +162,13 @@ async function pollGeneration(taskId, res) {
 export async function handleKieRequest(req, res, url) {
   try {
     if (req.method === "GET" && url.pathname === "/v1/kie/health") {
-      if (!API_KEY) return sendJson(res, 200, { configured: false, provider: "Kie.ai", credits: null });
+      if (!API_KEY) { sendJson(res, 200, { configured: false, provider: "Kie.ai", credits: null }); return true; }
       const result = await kieJson(API_BASE + "/api/v1/chat/credit");
-      return sendJson(res, 200, { configured: true, provider: "Kie.ai", credits: Number(result.data) });
+      sendJson(res, 200, { configured: true, provider: "Kie.ai", credits: Number(result.data) }); return true;
     }
-    if (req.method === "POST" && url.pathname === "/v1/kie/generate") return await startGeneration(req, res);
+    if (req.method === "POST" && url.pathname === "/v1/kie/generate") { await startGeneration(req, res); return true; }
     const match = url.pathname.match(/^\/v1\/kie\/jobs\/([a-zA-Z0-9_-]+)$/);
-    if (req.method === "GET" && match) return await pollGeneration(match[1], res);
+    if (req.method === "GET" && match) { await pollGeneration(match[1], res); return true; }
     const audioMatch = url.pathname.match(/^\/v1\/kie\/audio\/([a-zA-Z0-9_-]+)$/);
     if (req.method === "GET" && audioMatch) {
       const item = generatedAudio.get(audioMatch[1]);
@@ -179,7 +179,7 @@ export async function handleKieRequest(req, res, url) {
     }
     return false;
   } catch (error) {
-    return sendJson(res, error.status || 502, { error: error.message || "Kie.ai request failed." });
+    sendJson(res, error.status || 502, { error: error.message || "Kie.ai request failed." }); return true;
   }
 }
 
