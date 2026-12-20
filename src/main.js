@@ -5,6 +5,7 @@ import { GrooveEngine } from "./arrangement-engine.js";
 import JSZip from "jszip";
 import { processVocal, correctVocalPitch } from "./vocal-processing.js";
 import { createMidiSequencer } from "./midi-sequencer.js";
+import { inspectWavBlob, formatAudioQuality } from "./audio-quality.js";
 const $ = id => document.getElementById(id);
 function updateConnectionStatus(){
   const status=$("connection-status");
@@ -688,6 +689,8 @@ mixButton.addEventListener("click",async()=>{
     const producer=aiProducerPlan(),selectedStyle=producer.style;
     $("mix-note").textContent="AI Producer selected "+styleLabel(selectedStyle)+", built a locked drum beat and is arranging bass, keys and percussion on the same tempo grid.";
     const result=await grooveEngine.renderMix(recordingBlob,{bpm:producer.bpm,style:selectedStyle,keyRoot:lastKeyRoot,keyMode:lastKeyMode,melodyNotes:lastMelodyMidi,melodyEvents:lastMelodyEvents,harmonyEnabled:!!$("harmony-enabled")?.checked,vocalOnsets:lastVocalOnsets,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd:clipEnd||lastDurationSeconds,clipOffset,vocalClips:exportClipList(),midiNotes:midiSequencer.getNotes(),drumPattern:producer.drumPattern,beatMode:true,leadInApplied:false,audioTracks,decodedVocalBuffer,effects:getEffects(),...getMasterLevels(),onProgress:stage=>{$("mix-status").textContent=stage;$("mix-note").textContent="AI Producer is arranging and mixing your vocal. Please keep this page open.";}});
+    let qualityReport="";
+    try{qualityReport=formatAudioQuality(await inspectWavBlob(result));}catch(error){qualityReport=" Export quality scan unavailable: "+(error.message||"unknown WAV format")+". ";}
     $( "mix-status" ).textContent="Audio render complete…";
     const extension="wav";
     if(mixUrl)URL.revokeObjectURL(mixUrl);
@@ -702,7 +705,7 @@ mixButton.addEventListener("click",async()=>{
     mp3Button.disabled=false;
     $("mix-status").textContent="Your WAV song is ready";
     const syncNote=grooveEngine.beatSync?.phase>0.01?" Beat start was adjusted using the timing of your vocal attacks.":" The vocal rhythm was not clear enough for a reliable phase adjustment, so the estimated BPM grid was retained.";
-    $("mix-note").textContent="Your WAV is ready. The vocal was loudness-adjusted, EQ and compression were applied, and the beat was ducked under stronger vocal phrases."+syncNote+" Use Export MP3 only if you also need an MP3 file.";
+    $("mix-note").textContent="Your WAV is ready. The vocal was loudness-adjusted, EQ and compression were applied, and the beat was ducked under stronger vocal phrases."+syncNote+qualityReport+" Use Export MP3 only if you also need an MP3 file.";
   }catch(error){
     grooveEngine.stop();
     $("mix-status").textContent="Mix export failed";
