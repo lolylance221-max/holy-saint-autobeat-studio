@@ -6,8 +6,8 @@ import { randomBytes, randomUUID, createHash, timingSafeEqual } from "node:crypt
 const PORT = Number(process.env.PORT || 10000);
 const STUDIO_URL = process.env.STUDIO_URL || "https://lolylance221-max.github.io/holy-saint-autobeat-studio/";
 const API_TOKEN = process.env.STUDIO_API_TOKEN || "";
-const ACE_SPACE_ID = process.env.ACE_SPACE_ID || "ACE-Step/Ace-Step-v1.5";
-const ACE_SPACE_HOST = process.env.ACE_SPACE_HOST || "https://ace-step-ace-step-v1-5.hf.space";
+const ACE_SPACE_ID = process.env.ACE_SPACE_ID || "ACE-Music/Ace-Step-v1.5";
+const ACE_SPACE_HOST = process.env.ACE_SPACE_HOST || "https://ace-music-ace-step-v1-5.hf.space";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const JOB_TTL_MS = 30 * 60 * 1000;
 const jobs = new Map();
