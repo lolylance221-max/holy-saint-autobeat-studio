@@ -773,6 +773,11 @@ export class GrooveEngine {
     if(this.style==="afrobeats"&&!intro&&!outro&&!vocalBusy&&[4,12].includes(s)){
       this.sample("cleanGuitar",chord[(bar+Math.floor(s/4))%3]+12,t,.24,.12*energy);
     }
+    if(!intro&&!outro){
+      for(const hit of getStyleCompNotes({style:this.style,step:s,bar,seed:this.generationSeed,chord,vocalBusy})){
+        this.sample(hit.instrument,hit.midi,t+(hit.delay||0),hit.duration,(chorus?.17:.12)*energy*hit.velocity);
+      }
+    }
   }
   playStep(s,t,bar){
     if(this.beatMode){this.playBeatStep(s,t,bar);return;}
