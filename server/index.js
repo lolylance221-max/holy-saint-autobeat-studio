@@ -6,13 +6,15 @@ import { randomBytes, randomUUID, createHash, timingSafeEqual } from "node:crypt
 const PORT = Number(process.env.PORT || 10000);
 const STUDIO_URL = process.env.STUDIO_URL || "https://lolylance221-max.github.io/holy-saint-autobeat-studio/";
 const API_TOKEN = process.env.STUDIO_API_TOKEN || "";
+const ACE_SPACE_ID = process.env.ACE_SPACE_ID || "ACE-Step/Ace-Step-v1.5";
+const ACE_SPACE_HOST = process.env.ACE_SPACE_HOST || "https://ace-step-ace-step-v1-5.hf.space";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const JOB_TTL_MS = 30 * 60 * 1000;
 const jobs = new Map();
 const aceJobs = new Map();
 let aceClientPromise = null;
 function getAceClient() {
-  if (!aceClientPromise) aceClientPromise = Client.connect("ACE-Music/Ace-Step-v1.5", process.env.HF_TOKEN ? { hf_token: process.env.HF_TOKEN } : {}).catch(error => { aceClientPromise = null; throw error; });
+  if (!aceClientPromise) aceClientPromise = Client.connect(ACE_SPACE_ID, process.env.HF_TOKEN ? { hf_token: process.env.HF_TOKEN } : {}).catch(error => { aceClientPromise = null; throw error; });
   return aceClientPromise;
 }
 function findAudioRef(value, depth = 0) {
@@ -37,31 +39,36 @@ async function runAceGeneration(job, input) {
     if (audio.length > 40 * 1024 * 1024) throw new Error("The vocal exceeds the 40 MB upload limit.");
     const sourceBlob = new File([audio], input.fileName || "holy-saint-vocal.wav", { type: input.mimeType || "audio/wav" });
     const sourceFile = handle_file(sourceBlob);
-    const values = (dependency.inputs || []).map(id => {
+    // The older official ACE-Step Space lazily loads the standard Turbo model.
+    // Its generation_wrapper input order is stable and documented by the Space.
+    const values = (dependency.inputs || []).map((id, index) => {
       const props = components.get(id)?.props || {};
-      let value = props.value ?? null;
-      if (id === 66) return value || "acestep-v15-xl-turbo";
-      if (id === 70) return "cover";
-      if (id === 74 || id === 95) return input.prompt;
-      if (id === 75 || id === 116) return "unknown";
-      if (id === 85) return sourceFile;
-      if (id === 92) return null;
-      if (id === 96) return "[Instrumental]";
-      if (id === 112) return input.bpm || 112;
-      if (id === 113) return input.key || "";
-      if (id === 114) return "4";
-      if (id === 115) return Math.max(10, Math.min(600, Math.round(input.duration || 180)));
-      if (id === 117) return 1;
-      if (id === 120) return 8;
-      if (id === 121) return "-1";
-      if (id === 122) return "mp3";
-      if (id === 126) return true;
-      if (id === 127) return "ode";
-      if (id === 138) return 0.92;
-      if (id === 152) return "cover";
-      if (id === 153) return "Generate audio semantic tokens based on the given conditions:";
-      if (id === 149 || id === 150) return false;
-      return value;
+      const defaultValue = props.value ?? null;
+      if (index === 0) return "acestep-v15-turbo"; // selected_model: avoid the newer XL startup path
+      if (index === 1) return "custom";             // generation_mode
+      if (index === 2) return "";                   // simple_query_input
+      if (index === 3) return "en";                 // simple_vocal_language
+      const arg = index - 4;
+      switch (arg) {
+        case 0: return input.prompt;                 // captions
+        case 1: return "[Instrumental]";             // lyrics / instrumental hint
+        case 2: return input.bpm || 112;             // bpm
+        case 3: return input.key || "";               // key_scale
+        case 5: return "unknown";                    // vocal_language
+        case 6: return 8;                            // turbo inference steps
+        case 9: return -1;                           // random seed
+        case 10: return null;                         // reference_audio
+        case 11: return Math.max(10, Math.min(600, Math.round(input.duration || 180)));
+        case 12: return 1;                           // batch_size
+        case 13: return sourceFile;                  // src_audio
+        case 14: return "";                          // audio_code_string
+        case 17: return "Create an instrumental backing arrangement for the supplied vocal. Preserve its melody and phrasing as a guide. Do not generate lead vocals, choir, lyrics, or spoken words. " + input.prompt;
+        case 18: return 0.55;                        // cover strength: preserve source phrasing, allow new backing
+        case 19: return "cover";                     // task_type
+        case 26: return "mp3";                       // audio_format
+        case 43: return "Holy Saint Instrumental";
+        default: return defaultValue;
+      }
     });
     job.status = "generating";
     const result = await app.predict("/generation_wrapper", values);
@@ -81,7 +88,7 @@ async function runAceGeneration(job, input) {
       }).join("; ");
       throw new Error("ACE-Step returned " + resultData.length + " outputs but no downloadable audio path was found. Output shape: " + (shape || "empty response"));
     }
-    const modelBase = "https://ace-music-ace-step-v1-5.hf.space";
+    const modelBase = ACE_SPACE_HOST;
     let audioUrl = audioRef.url || audioRef.path;
     if (audioUrl.startsWith("/tmp/")) audioUrl = modelBase + "/gradio_api/file=" + encodeURIComponent(audioUrl);
     else if (audioUrl.startsWith("/file=") || audioUrl.startsWith("/gradio_api/file=")) audioUrl = modelBase + audioUrl;
@@ -275,6 +282,9 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, {
         ok: true,
         provider: "ACE-Step 1.5",
+        spaceId: ACE_SPACE_ID,
+        spaceHost: ACE_SPACE_HOST,
+        initialization: "lazy Turbo model",
         hfTokenConfigured: Boolean(process.env.HF_TOKEN),
         spaceConnected: true,
         generationEndpointAvailable: hasGeneration
@@ -283,6 +293,8 @@ const server = http.createServer(async (req, res) => {
       return json(res, 502, {
         ok: false,
         provider: "ACE-Step 1.5",
+        spaceId: ACE_SPACE_ID,
+        spaceHost: ACE_SPACE_HOST,
         hfTokenConfigured: Boolean(process.env.HF_TOKEN),
         spaceConnected: false,
         error: error?.message || "Could not connect to ACE-Step."
