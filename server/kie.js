@@ -172,7 +172,7 @@ export async function handleKieRequest(req, res, url) {
     const audioMatch = url.pathname.match(/^\/v1\/kie\/audio\/([a-zA-Z0-9_-]+)$/);
     if (req.method === "GET" && audioMatch) {
       const item = generatedAudio.get(audioMatch[1]);
-      if (!item) return sendJson(res, 404, { error: "Generated audio is not ready or has expired. Check the task status again." });
+      if (!item) { sendJson(res, 404, { error: "Generated audio is not ready or has expired. Check the task status again." }); return true; }
       res.writeHead(200, { "Content-Type": item.contentType, "Content-Length": item.audio.length, "Cache-Control": "no-store" });
       res.end(item.audio);
       return true;
