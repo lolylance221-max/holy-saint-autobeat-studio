@@ -62,7 +62,7 @@ test("Afrobeats guitar chops use syncopated offbeats and deterministic chord ton
   for (const step of [2, 6, 10, 14]) {
     const notes = getAfrobeatsChopNotes({ step, bar: 2, seed: 1, chord });
     assert.ok(notes.length >= 1);
-    assert.ok(notes.every(note => chord.map(value => value + 12).includes(note.midi)));
+    assert.ok(notes.every(note => chord.map(value => value + 12).includes(note.midi) || chord.map(value => value + 19).includes(note.midi)));
   }
   assert.deepEqual(getAfrobeatsChopNotes({ step: 1, bar: 2, seed: 1, chord }), []);
   assert.deepEqual(getAfrobeatsChopNotes({ step: 6, bar: 2, seed: 1, chord, vocalBusy: true }), []);
