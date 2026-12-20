@@ -68,3 +68,6 @@
 
 .studio-textarea{display:block;width:100%;min-height:112px;padding:13px;border:1px solid #3b4568;border-radius:12px;background:#101528;color:#edf1ff;font:inherit;line-height:1.5;resize:vertical;margin:8px 0 14px}
 .generative-ai-card audio{display:block;width:100%;margin-top:14px}
+
+/* Honour the native hidden attribute even when component styles set display. */
+[hidden]{display:none!important}
