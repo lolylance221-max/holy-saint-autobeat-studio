@@ -2,6 +2,7 @@ import http from "node:http";
 import { File } from "node:buffer";
 import { Client, handle_file } from "@gradio/client";
 import { randomBytes, randomUUID, createHash, timingSafeEqual } from "node:crypto";
+import { handleKieRequest } from "./kie.js";
 
 const PORT = Number(process.env.PORT || 10000);
 const STUDIO_URL = process.env.STUDIO_URL || "https://lolylance221-max.github.io/holy-saint-autobeat-studio/";
@@ -413,6 +414,10 @@ const server = http.createServer(async (req, res) => {
       "Cache-Control": "no-store"
     });
     return res.end(job.audio);
+  }
+  if (url.pathname.startsWith("/v1/kie/")) {
+    const handled = await handleKieRequest(req, res, url);
+    if (handled) return;
   }
   return json(res, 404, { error: "Route not found." });
 });
