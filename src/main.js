@@ -1,18 +1,10 @@
 import "./styles.css";
-import { Client, handle_file } from "@gradio/client";
 import { analyseAudio } from "./audio-analysis.js";
 import { createAIProducerPlan } from "./ai-producer.js";
 import { GrooveEngine } from "./arrangement-engine.js";
 import JSZip from "jszip";
 import { processVocal, correctVocalPitch } from "./vocal-processing.js";
 import { createMidiSequencer } from "./midi-sequencer.js";
-let aceStepBrowserClientPromise=null;
-async function getAceStepBrowserClient(){
-  if(!aceStepBrowserClientPromise){
-    aceStepBrowserClientPromise=Client.connect("ACE-Music/Ace-Step-v1.5").catch(error=>{aceStepBrowserClientPromise=null;throw error;});
-  }
-  return aceStepBrowserClientPromise;
-}
 const $ = id => document.getElementById(id);
 function updateConnectionStatus(){
   const status=$("connection-status");
@@ -426,7 +418,12 @@ async function loadProject(){
     playbackUrl=URL.createObjectURL(recordingBlob);playback.src=playbackUrl;playback.hidden=false;
     audioTracks=Array.isArray(project.audioTracks)?project.audioTracks:[];renderAudioTrackList();
     midiSequencer.setNotes(project.midiNotes||[]);if(project.drumPattern&&typeof project.drumPattern==="object"){drumPattern=Object.fromEntries(rackRows.map(name=>[name,Array.isArray(project.drumPattern[name])?project.drumPattern[name].filter(n=>Number.isInteger(n)&&n>=0&&n<16):[]]));renderChannelRack();}
-    for(const [id,value] of Object.entries(project.effects||{})){const el=$(id==="reverb"?"effect-reverb":id==="delay"?"effect-delay":id==="tone"?"effect-tone":"");if(el)el.value=id==="tone"?value:Math.round(value*100);}syncEffectLabels();
+    const effectElements={reverb:"effect-reverb",delay:"effect-delay",tone:"effect-tone",bass:"effect-bass",mid:"effect-mid",treble:"effect-treble"};
+    for(const [id,value] of Object.entries(project.effects||{})){
+      const el=$(effectElements[id]);
+      if(el)el.value=id==="reverb"||id==="delay"?Math.round(Number(value)*100):Number(value)||0;
+    }
+    syncEffectLabels();
     $("project-name").value=project.name||"My Holy Saint Project";
     grooveTempo.value=project.tempo||112;lastTempo=Number(grooveTempo.value)||112;grooveTempo.disabled=false;$("groove-tempo-value").textContent=lastTempo+" BPM";
     grooveStyle.value=project.style||"auto";$("harmony-enabled").checked=!!project.harmony;
@@ -707,7 +704,14 @@ mixButton.addEventListener("click",async()=>{
 const stemsButton=$("stems-button"),stemsDownload=$("stems-download");
 stemsButton.addEventListener("click",async()=>{
   if(!recordingBlob){$("mix-status").textContent="Record a vocal first";$("mix-note").textContent="Record and analyse a vocal before exporting multitrack stems.";return;}
-  if(!hasAnalysis)await runAnalysis();
+  if(!hasAnalysis){
+    const analysisComplete=await runAnalysis();
+    if(!analysisComplete||!hasAnalysis){
+      $("mix-status").textContent="Vocal analysis failed";
+      $("mix-note").textContent="Stem export was stopped because the vocal could not be analysed. Fix the analysis issue and try again.";
+      return;
+    }
+  }
   stemsButton.disabled=true;mixButton.disabled=true;
   $("mix-status").textContent="Preparing multitrack stems…";
   $("mix-note").textContent="The studio is rendering each part separately. This can take several minutes on a phone. Keep this page open.";
