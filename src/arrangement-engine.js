@@ -214,7 +214,7 @@ export class GrooveEngine {
     this.midiNotes=Array.isArray(midiNotes)?midiNotes.filter(n=>n&&Number.isFinite(n.step)&&Number.isFinite(n.midi)&&n.step>=0&&n.step<16&&n.midi>=36&&n.midi<=96).slice(0,512):[];
     this.drumPattern=drumPattern&&typeof drumPattern==="object"?drumPattern:null;this.harmonyEnabled=!!harmonyEnabled;this.harmonyCursor=0;
     this.vocalOnsets=sourceOnsets.flatMap(onset=>this.vocalClips.filter(clip=>onset>=clip.start&&onset<clip.end).map(clip=>clip.offset+onset-clip.start)).sort((a,b)=>a-b).slice(0,480);
-    this.onsetCursor=0;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil((durationSeconds+this.vocalLeadIn)*this.bpm/240)):0;this.step=0;
+    this.onsetCursor=0;this.lastVocalKickTime=-10;this.songLengthBars=Number.isFinite(durationSeconds)&&durationSeconds>0?Math.max(1,Math.ceil((durationSeconds+this.vocalLeadIn)*this.bpm/240)):0;this.step=0;
     try{await this.loadInstruments(style,[...new Set(this.midiNotes.map(n=>n.instrument||"piano"))]);if(this.harmonyEnabled)await this.loadPreset("choir");}
     catch(error){this.player=null;this.presets={};this.stop();throw error;}
     // Start the arrangement clock only after every required sample has loaded.
@@ -745,8 +745,27 @@ export class GrooveEngine {
     const energy=this.sectionEnergy(section);
     const intro=section==="intro",outro=section==="outro";
     const chorus=section==="chorus"||section==="final";
-    // A strong, repeatable drum foundation. No syllable-triggered extra hits.
-    if(!outro&&kickSteps.includes(s)&&(!intro||s===0||s===8))this.kick(t,(s===0?1.12:1)*(intro?.72:energy));
+    // Reinforce only clear vocal phrase entrances, at their measured sample time.
+    // The cooldown prevents rapid syllables from becoming a stream of kick drums.
+    let vocalPhraseKick=false;
+    const onsetWindow=60/this.bpm/4;
+    while(this.onsetCursor<this.vocalOnsets.length&&this.vocalOnsets[this.onsetCursor]<elapsed-.055)this.onsetCursor++;
+    const vocalAttack=this.vocalOnsets[this.onsetCursor];
+    if(Number.isFinite(vocalAttack)&&vocalAttack>=elapsed-.055&&vocalAttack<elapsed+onsetWindow-.005){
+      const previous=this.vocalOnsets[this.onsetCursor-1];
+      const phraseStart=!Number.isFinite(previous)||vocalAttack-previous>=.42;
+      const attackTime=t+Math.max(0,vocalAttack-elapsed);
+      if(phraseStart&&vocalAttack-(this.lastVocalKickTime??-10)>=.48){
+        this.kick(attackTime,1.08*energy);
+        this.lastVocalKickTime=vocalAttack;
+        vocalPhraseKick=true;
+      }
+      this.rim(attackTime,.03,.028*energy);
+      this.onsetCursor++;
+    }
+    // A strong, repeatable drum foundation. The singer's phrase kick replaces
+    // the grid hit in this sixteenth so the two transients do not double.
+    if(!outro&&kickSteps.includes(s)&&(!intro||s===0||s===8)&&!vocalPhraseKick)this.kick(t,(s===0?1.12:1)*(intro?.72:energy));
     if(!outro&&snareSteps.includes(s)&&(!intro||s===12))this.snare(t,(intro?.48:chorus?.98:.88)*energy);
     if(!outro&&hatSteps.includes(s)){
       const accent=s%4===0?1:.72;
