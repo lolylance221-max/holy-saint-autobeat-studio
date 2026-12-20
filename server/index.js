@@ -66,7 +66,7 @@ async function runAceGeneration(job, input) {
         case 18: return 0.55;                        // cover strength: preserve source phrasing, allow new backing
         case 19: return "cover";                     // task_type
         case 26: return "mp3";                       // audio_format
-        case 43: return "Holy Saint Instrumental";
+        case 43: return defaultValue; // keep the Space-provided valid instrument category
         default: return defaultValue;
       }
     });
