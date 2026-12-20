@@ -65,7 +65,10 @@ async function runAceGeneration(job, input) {
     });
     job.status = "generating";
     const result = await app.predict("/generation_wrapper", values);
-    const audioRef = findAudioRef((result?.data || []).slice(0, 8));
+    const resultData = Array.isArray(result?.data) ? result.data : [];
+    // ACE-Step exposes its consolidated generated-file list at output index 8.
+    // The first eight outputs are individual player slots and may be empty.
+    const audioRef = findAudioRef(resultData[8]) || findAudioRef(resultData.slice(0, 8));
     if (!audioRef) throw new Error("ACE-Step finished but did not return an audio file.");
     const modelBase = "https://ace-music-ace-step-v1-5.hf.space";
     let audioUrl = audioRef.url || audioRef.path;
