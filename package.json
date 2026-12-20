@@ -9,7 +9,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "android:sync": "cap sync android",
     "android:open": "cap open android",
-    "start:bridge": "node server/index.js"
+    "start:bridge": "node server/index.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
