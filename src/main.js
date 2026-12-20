@@ -130,6 +130,10 @@ function syncGenerativeButton(){
   if(generateAccompanimentButton)generateAccompanimentButton.disabled=!recordingBlob||generateAccompanimentButton.dataset.busy==="true";
 }
 syncGenerativeButton();
+$("use-local-producer")?.addEventListener("click",()=>{
+  const producerButton=$("mix-song-button");
+  if(producerButton){producerButton.scrollIntoView({behavior:"smooth",block:"center"});producerButton.focus({preventScroll:true});producerButton.click();}
+});
 async function generateAIBacking(){
   if(!recordingBlob){$("ai-generation-note").textContent="Record or import your lead vocal first.";return;}
   const button=$("generate-ai-accompaniment"),status=$("generative-status"),note=$("ai-generation-note");
@@ -184,7 +188,12 @@ async function generateAIBacking(){
     note.textContent="ACE-Step returned an instrumental track and it has been added to your arrangement. Listen with your original vocal before exporting.";
   }catch(error){
     status.textContent="Generation unavailable";
-    note.textContent=(error?.message||"The model connection failed.")+" Your original vocal is safe and has not been changed.";
+    const detail=error?.message||"The model connection failed.";
+    const quotaLimited=/zerogpu|runs limit|quota|gpu quota|daily limit/i.test(detail);
+    status.textContent=quotaLimited?"Free GPU quota reached":"Generation unavailable";
+    note.textContent=(quotaLimited?"The free Hugging Face GPU quota is exhausted. No instrumental was generated. You can continue without paying using the on-device producer below. ":detail+" ")+ "Your original vocal is safe and has not been changed.";
+    const localButton=$("use-local-producer");
+    if(localButton){localButton.hidden=false;localButton.textContent=quotaLimited?"Create backing with free on-device producer":"Continue with on-device producer";}
   }finally{button.dataset.busy="false";syncGenerativeButton();}
 }
 generateAccompanimentButton?.addEventListener("click",generateAIBacking);
@@ -402,7 +411,7 @@ async function saveProject(){
   if(!recordingBlob){$("project-status").textContent="Record or import a vocal before saving a project.";return;}
   const saveButton=$("save-project");saveButton.disabled=true;$("project-status").textContent="Saving project on this device…";
   try{
-    const project={version:4,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset,vocalClips:exportClipList(),selectedClipId,audioTracks,midiNotes:midiSequencer.getNotes(),effects:getEffects()};
+    const project={version:5,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audio:recordingBlob,audioType:recordingBlob.type||"audio/webm",tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),masterLevels:getMasterLevels(),drumPattern:getDrumPattern(),clipStart,clipEnd,clipOffset,vocalClips:exportClipList(),selectedClipId,audioTracks,midiNotes:midiSequencer.getNotes(),effects:getEffects()};
     await projectDBAction("put",project);
     $("project-status").textContent="Project saved on this device. You can close the page and load it again later in this browser.";
   }catch(error){$("project-status").textContent=(error.message||"Could not save project.")+" Check available device storage.";}
@@ -432,7 +441,8 @@ async function loadProject(){
       const pan=document.querySelector('[data-pan="'+name+'"]');if(pan)pan.value=Math.round((control.pan||0)*100);
       for(const type of ["mute","solo"]){const button=document.querySelector('[data-'+type+'="'+name+'"]');if(button){button.classList.toggle("active",!!control[type]);button.setAttribute("aria-pressed",control[type]?"true":"false");}}
     }
-    syncMixerLabels();grooveEngine.setTrackLevels(getTrackLevels());grooveEngine.setTrackControls(getTrackControls());
+    for(const [name,value] of Object.entries(project.masterLevels||{})){const slider=$(name==="vocalLevel"?"vocal-master-level":name==="beatLevel"?"beat-master-level":"");if(slider)slider.value=Math.round(Math.max(0,Math.min(1.5,Number(value)||0))*100);}
+    syncMasterBalance();syncMixerLabels();grooveEngine.setTrackLevels(getTrackLevels());grooveEngine.setTrackControls(getTrackControls());
     $("recording-status").textContent="Saved project loaded";$("record-hint").textContent="Loaded: "+(project.name||"My Holy Saint Project");
     $("download-link").href=playbackUrl;$("download-link").download="holy-saint-project-vocal";$("download-link").hidden=false;
     analyseButton.disabled=false;hasAnalysis=false;
@@ -450,7 +460,7 @@ $("export-project").addEventListener("click",async()=>{
     const mime=recordingBlob.type||"audio/webm";
     const ext=mime.includes("mp4")?"m4a":mime.includes("wav")?"wav":mime.includes("ogg")?"ogg":"webm";
     const audioFile="vocal."+ext;
-    const metadata={version:3,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audioFile,audioType:mime,tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),clipStart,clipEnd,clipOffset,vocalClips:exportClipList(),selectedClipId,midiNotes:midiSequencer.getNotes(),effects:getEffects(),audioTracks:audioTracks.map((track,index)=>({id:track.id,name:track.name,file:"track-"+(index+1)+".audio",offset:track.offset,gain:track.gain,pan:track.pan}))};
+    const metadata={version:5,name:$("project-name").value.trim()||"My Holy Saint Project",savedAt:new Date().toISOString(),audioFile,audioType:mime,tempo:Number(grooveTempo.value)||112,style:grooveStyle.value,harmony:!!$("harmony-enabled").checked,trackLevels:getTrackLevels(),trackControls:getTrackControls(),masterLevels:getMasterLevels(),drumPattern:getDrumPattern(),clipStart,clipEnd,clipOffset,vocalClips:exportClipList(),selectedClipId,midiNotes:midiSequencer.getNotes(),effects:getEffects(),audioTracks:audioTracks.map((track,index)=>({id:track.id,name:track.name,file:"track-"+(index+1)+".audio",offset:track.offset,gain:track.gain,pan:track.pan}))};
     const zip=new JSZip();zip.file("project.json",JSON.stringify(metadata,null,2));zip.file(audioFile,recordingBlob);
     for(let index=0;index<audioTracks.length;index++)zip.file(metadata.audioTracks[index].file,audioTracks[index].blob);
     const backup=await zip.generateAsync({type:"blob",compression:"STORE"});
