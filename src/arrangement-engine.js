@@ -921,6 +921,16 @@ export class GrooveEngine {
       if(s===8)this.sample("organ",chord[0]-12,t,.9,.18*energy);
       if(s===0)this.sample("strings",chord[0]-12,t,1.6,.12*energy);
     }
+    // Syncopated guitar chops give the Afrobeats groove a clear offbeat pocket.
+    // They are intentionally omitted during vocal phrases to protect lyric clarity.
+    if(this.style==="afrobeats"&&!intro&&!outro&&!vocalBusy&&[2,6,10,14].includes(s)){
+      const chopIndex=(bar+Math.floor(s/4)+(this.generationSeed%3))%3;
+      const note=chord[chopIndex]+12;
+      this.sample("cleanGuitar",note,t,.20,(chorus?.17:.12)*energy);
+      if(s===14&&(bar+this.generationSeed)%2===0){
+        this.sample("guitar",chord[(chopIndex+1)%3]+19,t+.012,.16,.075*energy);
+      }
+    }
     if(this.style==="afrobeats"&&!intro&&!outro&&!vocalBusy&&[0,4,8,12].includes(s)){
       const melody=chord[(bar+s/4)%3]+12;
       this.sample("cleanGuitar",melody,t,.35,(chorus?.22:.14)*energy);
