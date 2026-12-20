@@ -4,45 +4,53 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090d18">
-<meta name="description" content="Holy Saint Studio — vocal-first music production.">
+<meta name="description" content="Holy Saint Studio — neural vocal-first music production.">
 <link rel="manifest" href="./manifest.webmanifest">
-<title>Holy Saint Studio</title>
+<title>HOLY SAINT AUTOBEAT STUDIO</title>
 </head>
 <body>
 <div class="app-shell">
-<header class="topbar"><a class="brand" href="./"><span class="brand-icon">HS</span><span><b>HOLY SAINT</b><small> MUSIC STUDIO</small></span></a><span id="connection" class="connection">ONLINE</span></header>
+<header class="topbar"><a class="brand" href="./"><span class="brand-icon">HS</span><span><b>HOLY SAINT</b><small> AUTOBEAT STUDIO</small></span></a><span id="connection" class="connection">CONNECTING</span></header>
 <main>
-<section class="hero"><p class="eyebrow">VOCAL-FIRST PRODUCTION</p><h1>Your voice.<br><em>Your sound.</em></h1><p>Bring your vocal. Build a musical backing track around it. Keep your original take safe.</p></section>
+<section class="hero"><p class="eyebrow">NEURAL VOCAL-FIRST PRODUCTION</p><h1>Your voice.<br><em>Your sound.</em></h1><p>Upload or record your vocal. A remote neural music model creates accompaniment from your recording. Your original vocal file is kept unchanged.</p></section>
 <section class="panel">
-<div class="panel-head"><div><span class="step">01 / INPUT</span><h2>Bring your vocal</h2></div><span id="input-state" class="state">Waiting for audio</span></div>
-<div class="input-actions"><label class="button primary" for="vocal-file">Choose audio from phone</label><input id="vocal-file" type="file" accept="audio/*" hidden><button id="record" class="button secondary">● Record voice</button><button id="stop-record" class="button secondary" disabled>Finish</button></div>
-<p class="muted">MP3, WAV, M4A, AAC, OGG or a microphone recording. Your file stays in this browser.</p>
+<div class="panel-head"><div><span class="step">01 / YOUR VOCAL</span><h2>Bring your vocal</h2></div><span id="input-state" class="state">Waiting for audio</span></div>
+<div class="input-actions"><label class="button primary" for="vocal-file">Choose audio from phone</label><input id="vocal-file" type="file" accept="audio/*" hidden><button id="record" class="button secondary">● Record voice</button><button id="stop-record" class="button secondary" disabled>Finish recording</button></div>
+<p class="muted">MP3, WAV, M4A, AAC, OGG or microphone recording. Your original recording is preserved separately.</p>
 <div id="source-name" class="source-name">No vocal loaded</div>
 <audio id="source-player" controls hidden></audio>
 </section>
 <section class="panel">
-<div class="panel-head"><div><span class="step">02 / ANALYSIS</span><h2>Understand the song</h2></div><button id="analyse" class="text-button" disabled>Reanalyse</button></div>
-<div class="metrics"><div><small>Tempo</small><strong id="tempo">—</strong></div><div><small>Key estimate</small><strong id="key">—</strong></div><div><small>Length</small><strong id="duration">—</strong></div><div><small>Vocal attacks</small><strong id="attacks">—</strong></div></div>
-<p id="analysis-note" class="muted">Load a vocal to estimate tempo, pitch and phrase timing. Vocal key detection is an estimate, not a guaranteed chord chart.</p>
+<div class="panel-head"><div><span class="step">02 / SOUND DIRECTION</span><h2>Choose your sound</h2></div></div>
+<label class="field-label" for="style">Music style</label>
+<select id="style">
+<option value="African Gospel, Afro-gospel, contemporary gospel">African Gospel / Afro-gospel</option>
+<option value="Afrobeats, contemporary African pop">Afrobeats</option>
+<option value="Amapiano, soulful piano, deep log drums">Amapiano</option>
+<option value="Ghanaian and Nigerian Highlife">Highlife</option>
+<option value="Contemporary worship, gospel ballad, warm piano">Worship / Gospel ballad</option>
+<option value="Afro-fusion, gospel soul, live band">Afro-fusion Gospel</option>
+</select>
+<label class="field-label" for="energy">Arrangement energy</label>
+<select id="energy"><option value="soft">Soft and emotional</option><option value="balanced" selected>Balanced and musical</option><option value="powerful">Powerful and energetic</option></select>
+<label class="field-label" for="title">Song title (optional)</label>
+<input id="title" type="text" maxlength="80" placeholder="Enter your song title">
+<p class="muted">The model receives your vocal as the source and uses your style choice to guide the accompaniment.</p>
 </section>
 <section class="panel producer">
-<div class="panel-head"><div><span class="step">03 / PRODUCTION</span><h2>Build the backing</h2></div><span class="state ready">Local engine</span></div>
-<label class="field-label" for="style">Production style</label><select id="style"><option value="afrobeats">Afrobeats — punchy bounce</option><option value="amapiano">Amapiano — log-drum groove</option><option value="gospel">African Gospel — uplifting drive</option><option value="highlife">Highlife — bright rhythmic feel</option></select>
-<label class="field-label" for="bpm">Tempo <output id="bpm-value">112 BPM</output></label><input id="bpm" type="range" min="70" max="160" value="112">
-<label class="field-label" for="energy">Energy <output id="energy-value">75%</output></label><input id="energy" type="range" min="35" max="100" value="75">
-<label class="check-row"><input id="auto-tempo" type="checkbox" checked> Use detected tempo when available</label>
-<button id="build" class="button primary full" disabled>Build accompaniment</button>
-<p class="muted">This rebuilt version uses an on-device arranger and synthesised instruments. It does not depend on Hugging Face credits or a paid API. It is not a neural music-generation model; the backing is generated locally from your tempo and vocal timing.</p>
-<div id="build-state" class="notice">Load your vocal first. The backing begins with an instrumental lead-in, then your original vocal enters.</div>
+<div class="panel-head"><div><span class="step">03 / NEURAL PRODUCTION</span><h2>Generate accompaniment</h2></div><span id="provider-state" class="state">Checking cloud service…</span></div>
+<div id="credit-note" class="notice">Checking Kie.ai credits. Each generation uses 12 credits (about $0.06). New accounts are advertised with 80 free credits. No automatic top-up is enabled by this studio.</div>
+<button id="build" class="button primary full" disabled>Generate with Neural AI</button>
+<div id="build-state" class="notice">Load your vocal and choose a style. Generation runs on the remote music service, not on your phone.</div>
 </section>
 <section class="panel">
-<div class="panel-head"><div><span class="step">04 / LISTEN & EXPORT</span><h2>Your finished mix</h2></div><span id="mix-state" class="state">Not built yet</span></div>
+<div class="panel-head"><div><span class="step">04 / LISTEN & SAVE</span><h2>AI-generated result</h2></div><span id="mix-state" class="state">Not generated</span></div>
 <audio id="mix-player" controls hidden></audio>
-<div class="export-actions"><button id="download" class="button secondary" disabled>Download WAV mix</button><button id="download-backing" class="button secondary" disabled>Download backing only</button></div>
-<p class="muted">The original vocal is kept as a separate layer and placed after the instrumental intro. Export is a standard WAV file.</p>
+<a id="download" class="button secondary full" hidden download="holy-saint-ai-result.mp3">Download generated audio</a>
+<p class="muted">Your source vocal remains available above. The generated result is returned by the neural accompaniment service; listen carefully before using it in a final release.</p>
 </section>
 </main>
-<footer><span>HOLY SAINT STUDIO</span><span>Built for the music</span></footer>
+<footer><span>HOLY SAINT AUTOBEAT STUDIO</span><span>Neural cloud production</span></footer>
 </div>
 <script type="module" src="./src/clean-studio.js"></script>
 </body></html>
