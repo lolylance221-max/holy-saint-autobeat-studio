@@ -1,36 +1,165 @@
 import "./clean-studio.css";
-import { analyseAudio } from "./audio-analysis.js";
-const $=id=>document.getElementById(id);
-let vocalBlob=null,vocalBuffer=null,analysis=null,recordStream=null,recorder=null,chunks=[],mixUrl=null,backingUrl=null;
-const AC=window.AudioContext||window.webkitAudioContext;
-function say(id,msg){$(id).textContent=msg;}
-function fmtTime(s){const m=Math.floor(s/60),r=Math.floor(s%60);return String(m).padStart(2,"0")+":"+String(r).padStart(2,"0");}
-function wavBlob(buffer){const ch=buffer.numberOfChannels,n=buffer.length,rate=buffer.sampleRate,size=n*ch*2,ab=new ArrayBuffer(44+size),v=new DataView(ab);const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};str(0,"RIFF");v.setUint32(4,36+size,true);str(8,"WAVE");str(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,rate,true);v.setUint32(28,rate*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,size,true);let o=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const x=Math.max(-1,Math.min(1,buffer.getChannelData(c)[i]));v.setInt16(o,x<0?x*32768:x*32767,true);o+=2;}return new Blob([ab],{type:"audio/wav"});}
-function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);}
-async function loadVocal(blob,name){if(!blob)return;try{say("input-state","Loading audio…");vocalBlob=blob;const ctx=new AC();vocalBuffer=await ctx.decodeAudioData(await blob.arrayBuffer());await ctx.close();$("source-name").textContent=name+" · "+fmtTime(vocalBuffer.duration);$("source-player").src=URL.createObjectURL(blob);$("source-player").hidden=false;$("analyse").disabled=false;$("build").disabled=false;say("input-state","Vocal ready");await runAnalysis();}catch(e){say("input-state","Could not read audio");say("analysis-note",e.message||"Try a WAV or MP3 file.");}}
-async function runAnalysis(){if(!vocalBlob)return;try{say("input-state","Analysing vocal…");analysis=await analyseAudio(vocalBlob);const bpm=analysis.tempo||112;$("bpm").value=bpm;$("bpm-value").textContent=bpm+" BPM";$("tempo").textContent=analysis.tempo?bpm+" BPM":"Not clear";$("key").textContent=analysis.keyName?(analysis.keyName+" "+analysis.keyMode):"Uncertain";$("duration").textContent=fmtTime(analysis.duration);$("attacks").textContent=String(analysis.vocalOnsets?.length||0);say("analysis-note",analysis.note||"Analysis complete.");say("input-state","Analysis ready");}catch(e){say("input-state","Analysis failed");say("analysis-note",e.message||"Try another audio file.");}}
-$("vocal-file").addEventListener("change",e=>{const f=e.target.files?.[0];if(f)loadVocal(f,f.name);e.target.value="";});
-$("analyse").addEventListener("click",runAnalysis);
-$("bpm").addEventListener("input",e=>$("bpm-value").textContent=e.target.value+" BPM");
-$("energy").addEventListener("input",e=>$("energy-value").textContent=e.target.value+"%");
-$("record").addEventListener("click",async()=>{try{recordStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});const types=["audio/webm;codecs=opus","audio/webm","audio/mp4"];const mime=types.find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(recordStream,mime?{mimeType:mime}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{recordStream.getTracks().forEach(t=>t.stop());const b=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});loadVocal(b,"Microphone recording");};recorder.start(250);$("record").disabled=true;$("stop-record").disabled=false;say("input-state","Recording…");}catch(e){say("input-state",e.message||"Microphone permission was denied.");}});
-$("stop-record").addEventListener("click",()=>{if(recorder?.state==="recording")recorder.stop();$("record").disabled=false;$("stop-record").disabled=true;});
-function noiseBuffer(ctx,seconds){const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*seconds),ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b;}
-function kick(ctx,t,level){const o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.setValueAtTime(145,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.85*level,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.23);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.25);}
-function noiseHit(ctx,t,dur,level,filterFreq){const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=noiseBuffer(ctx,dur+.02);f.type="highpass";f.frequency.value=filterFreq;g.gain.setValueAtTime(level,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);src.connect(f);f.connect(g);g.connect(ctx.destination);src.start(t);src.stop(t+dur+.02);}
-function tone(ctx,t,freq,dur,level,type="triangle"){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(level,t+.018);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+dur+.02);}
-function noteHz(midi){return 440*Math.pow(2,(midi-69)/12);}
-function renderBacking(bpm,style,energy,root,duration,onsets){const lead=60/bpm*4,total=lead+duration+1,rate=44100,frames=Math.ceil(total*rate);if(frames>rate*180)throw new Error("For phone stability, please use a vocal shorter than three minutes.");const ctx=new OfflineAudioContext(2,frames,rate);
-const patterns={afrobeats:{kick:[0,6,8,14],snare:[4,12],hat:[0,2,4,6,8,10,12,14],shaker:[3,7,11,15]},amapiano:{kick:[0,7,10,14],snare:[4,12],hat:[0,2,4,6,8,10,12,14],shaker:[3,7,11,15]},gospel:{kick:[0,6,8,14],snare:[4,12],hat:[2,6,10,14],shaker:[3,7,11,15]},highlife:{kick:[0,8],snare:[4,12],hat:[2,6,10,14],shaker:[1,3,5,7,9,11,13,15]}};const p=patterns[style]||patterns.afrobeats,beat=60/bpm,step=beat/4,vol=energy/100;
-for(let bar=0,base=0;base<total;bar++,base+=beat*4){for(let s=0;s<16;s++){const t=base+s*step;if(t>=total)break;if(p.kick.includes(s))kick(ctx,t,vol*(s===0?1:.82));if(p.snare.includes(s))noiseHit(ctx,t,.16,.28*vol,1300);if(p.hat.includes(s))noiseHit(ctx,t,.045,.075*vol,6500);if(p.shaker.includes(s))noiseHit(ctx,t,.07,.045*vol,4200);
-if(style==="amapiano"&&(s===3||s===7||s===11||s===15)){const bassRoot=root??0;const seq=[0,7,10,7];const midi=33+bassRoot+seq[(s/4|0)%4];tone(ctx,t,noteHz(midi),.25,.25*vol,"sine");}
+
+const BRIDGE = "https://holy-saint-autobeat-bridge.onrender.com";
+const $ = id => document.getElementById(id);
+let vocalBlob = null;
+let recorder = null;
+let recordStream = null;
+let chunks = [];
+let sourceUrl = null;
+let resultUrl = null;
+let busy = false;
+
+function say(id, message) { $(id).textContent = message; }
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60), s = Math.floor(seconds % 60);
+  return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
 }
+function setConnection(text) { $("connection").textContent = text; }
+
+async function api(path, options = {}) {
+  const response = await fetch(BRIDGE + path, options);
+  let data;
+  try { data = await response.json(); } catch { throw new Error("The studio server returned an unreadable response."); }
+  if (!response.ok) throw new Error(data.error || "Studio server error (" + response.status + ").");
+  return data;
 }
-const scale=style==="gospel"?[0,5,7,0]:[0,7,9,5],chordTypes=[0,1,2,3];for(let bar=0,t=0;t<total;bar++,t+=beat*4){const degree=chordTypes[bar%4],offset=scale[degree],minor=analysis?.keyMode==="minor";const intervals=minor?[0,3,7]:[0,4,7];for(const n of intervals){const midi=48+(root??0)+offset+n;tone(ctx,t,noteHz(midi),Math.min(beat*3.4,1.8),.055*vol,"sine");}}
-const phrase=(onsets||[]).filter((x,i,a)=>i===0||x-a[i-1]>.75);for(const sec of phrase){const t=lead+sec;if(t<total)noiseHit(ctx,t,.11,.14*vol,900);}
-return {ctx,lead,total,master};}
-async function build(){if(!vocalBuffer)return;const btn=$("build");btn.disabled=true;say("build-state","Arranging drums, bass and harmony…");say("mix-state","Rendering…");try{const bpm=$("auto-tempo").checked&&analysis?.tempo?analysis.tempo:Number($("bpm").value),style=$("style").value,energy=Number($("energy").value),root=analysis?.keyName?["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"].indexOf(analysis.keyName):0;const backingPass=renderBacking(bpm,style,energy,root,vocalBuffer.duration,analysis?.vocalOnsets||[]);const backingRendered=await backingPass.ctx.startRendering();window._holyBacking=wavBlob(backingRendered);$("download-backing").disabled=false;const {ctx,lead,total}=renderBacking(bpm,style,energy,root,vocalBuffer.duration,analysis?.vocalOnsets||[]);const vocal=ctx.createBufferSource(),gain=ctx.createGain();vocal.buffer=vocalBuffer;gain.gain.value=.9;vocal.connect(gain);gain.connect(ctx.destination);vocal.start(lead);const rendered=await ctx.startRendering();const mix=wavBlob(rendered);if(mixUrl)URL.revokeObjectURL(mixUrl);mixUrl=URL.createObjectURL(mix);$("mix-player").src=mixUrl;$("mix-player").hidden=false;$("download").disabled=false;$("mix-state").textContent="Mix ready · "+fmtTime(total);say("build-state","Done. The beat starts first, then your original vocal enters after one bar.");}catch(e){say("build-state",e.message||"Could not render the mix.");say("mix-state","Build failed");}finally{btn.disabled=false;}}
-$("build").addEventListener("click",build);
-$("download").addEventListener("click",async()=>{if(!mixUrl)return;const r=await fetch(mixUrl);download(await r.blob(),"holy-saint-mix.wav");});
-$("download-backing").addEventListener("click",()=>{if(window._holyBacking)download(window._holyBacking,"holy-saint-backing.wav");});
-$("connection").textContent=navigator.onLine?"ONLINE":"OFFLINE";window.addEventListener("online",()=>$("connection").textContent="ONLINE");window.addEventListener("offline",()=>$("connection").textContent="OFFLINE");
+async function checkProvider() {
+  try {
+    setConnection("CONNECTING");
+    const result = await api("/v1/kie/health");
+    if (!result.configured) {
+      say("provider-state", "API key needed");
+      say("credit-note", "The neural engine is ready to connect, but the KIE_API_KEY secret has not yet been added to the studio server. No generation will run until it is configured.");
+      setConnection("CLOUD NOT CONFIGURED");
+      return;
+    }
+    say("provider-state", "Kie.ai connected");
+    say("credit-note", "Available balance: " + result.credits + " credits. Each accompaniment generation uses 12 credits (about $0.06). The studio checks your balance before submitting and will not automatically top up.");
+    setConnection("CLOUD ONLINE");
+    $("build").disabled = !vocalBlob || result.credits < 12;
+    if (result.credits < 12) say("build-state", "Your Kie.ai balance is below 12 credits. Add credits only if you choose to; this app will not purchase them.");
+  } catch (error) {
+    say("provider-state", "Cloud unavailable");
+    say("credit-note", error.message + " The Render bridge may be waking up; refresh in a moment.");
+    setConnection("CLOUD OFFLINE");
+  }
+}
+
+function loadVocal(blob, name) {
+  if (!blob) return;
+  vocalBlob = blob;
+  if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+  sourceUrl = URL.createObjectURL(blob);
+  $("source-player").src = sourceUrl;
+  $("source-player").hidden = false;
+  $("source-name").textContent = name + " · " + formatTime(0) + " (loaded)";
+  say("input-state", "Vocal ready");
+  $("build").disabled = false;
+  checkProvider();
+}
+$("vocal-file").addEventListener("change", event => {
+  const file = event.target.files?.[0];
+  if (file) loadVocal(file, file.name);
+  event.target.value = "";
+});
+
+$("record").addEventListener("click", async () => {
+  try {
+    recordStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+    const mime = types.find(type => MediaRecorder.isTypeSupported(type));
+    recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
+    chunks = [];
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    recorder.onstop = () => {
+      recordStream?.getTracks().forEach(track => track.stop());
+      const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+      loadVocal(blob, "Microphone recording");
+    };
+    recorder.start(250);
+    $("record").disabled = true;
+    $("stop-record").disabled = false;
+    say("input-state", "Recording…");
+  } catch (error) {
+    say("input-state", error.message || "Microphone permission was denied.");
+  }
+});
+$("stop-record").addEventListener("click", () => {
+  if (recorder?.state === "recording") recorder.stop();
+  $("record").disabled = false;
+  $("stop-record").disabled = true;
+});
+
+function toBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+    reader.onerror = () => reject(new Error("Could not read the vocal file."));
+    reader.readAsDataURL(blob);
+  });
+}
+function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+async function generate() {
+  if (!vocalBlob || busy) return;
+  busy = true;
+  $("build").disabled = true;
+  say("input-state", "Preparing your vocal…");
+  say("mix-state", "Generation in progress");
+  say("build-state", "Uploading your vocal securely to the neural music service…");
+  try {
+    const audioBase64 = await toBase64(vocalBlob);
+    const started = await api("/v1/kie/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        audioBase64,
+        fileName: vocalBlob.name || "holy-saint-vocal.webm",
+        mimeType: vocalBlob.type || "audio/webm",
+        style: $("style").value,
+        energy: $("energy").value,
+        title: $("title").value.trim() || "Holy Saint Vocal Backing"
+      })
+    });
+    const taskId = started.taskId;
+    if (!taskId) throw new Error("The neural service did not return a task ID.");
+    say("input-state", "Vocal uploaded");
+    say("build-state", "Neural generation started. Your task is queued; this can take a few minutes. Please keep this page open.");
+    let completed = false;
+    for (let attempt = 0; attempt < 120; attempt++) {
+      await sleep(5000);
+      const status = await api("/v1/kie/jobs/" + encodeURIComponent(taskId));
+      if (status.status === "success" && status.audioReady) {
+        completed = true;
+        break;
+      }
+      if (status.status === "failed") throw new Error(status.error || "The neural generation failed.");
+      const progress = status.progress == null ? "" : " (" + status.progress + "%)";
+      say("build-state", "Neural model is " + status.status + progress + ". Please wait…");
+    }
+    if (!completed) throw new Error("Generation is taking longer than expected. Your task ID is " + taskId + ". You can try checking again later.");
+    if (resultUrl) URL.revokeObjectURL(resultUrl);
+    resultUrl = BRIDGE + "/v1/kie/audio/" + encodeURIComponent(taskId);
+    $("mix-player").src = resultUrl;
+    $("mix-player").hidden = false;
+    $("download").href = resultUrl;
+    $("download").hidden = false;
+    $("mix-state").textContent = "Ready to listen";
+    say("input-state", "Vocal preserved");
+    say("build-state", "Your neural AI result is ready. Listen before downloading.");
+    await checkProvider();
+  } catch (error) {
+    say("mix-state", "Generation stopped");
+    say("build-state", error.message || "Could not generate accompaniment.");
+  } finally {
+    busy = false;
+    $("build").disabled = !vocalBlob;
+    if ($("provider-state").textContent === "API key needed" || $("provider-state").textContent === "Cloud unavailable") $("build").disabled = true;
+  }
+}
+$("build").addEventListener("click", generate);
+$("connection").textContent = "CONNECTING";
+checkProvider();
+window.addEventListener("online", checkProvider);
+window.addEventListener("offline", () => setConnection("OFFLINE"));
