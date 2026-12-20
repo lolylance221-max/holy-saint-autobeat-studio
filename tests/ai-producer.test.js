@@ -87,3 +87,26 @@ test("style accompaniment creates distinct, vocal-safe fills", () => {
   }
   assert.deepEqual(getStyleCompNotes({ style: "gospel", step: 5, chord }), []);
 });
+
+test("fresh seeds generate different grooves while the same seed is reproducible", () => {
+  const input = { bpm: 118, preferredStyle: "afrobeats", seed: 101, vocalOnsets: [0, .24, .48, .96, 1.2, 1.8, 2.4], duration: 4 };
+  const first = createAIProducerPlan(input);
+  const same = createAIProducerPlan(input);
+  const other = createAIProducerPlan({ ...input, seed: 202 });
+  assert.deepEqual(first.drumPattern, same.drumPattern);
+  assert.notDeepEqual(first.drumPattern, other.drumPattern);
+  assert.equal(first.seed, 101);
+});
+
+test("vocal phrase entrances influence the generated kick pocket", () => {
+  const plan = createAIProducerPlan({
+    bpm: 120, preferredStyle: "gospel", seed: 9,
+    vocalOnsets: [0, .25, .5, 1, 1.25, 2, 2.25, 3], duration: 4
+  });
+  assert.ok(Array.isArray(plan.vocalRhythm.sixteenthAttackCounts));
+  assert.equal(plan.vocalRhythm.sixteenthAttackCounts.length, 16);
+  assert.ok(plan.vocalRhythm.phraseKickSteps.every(step => [0, 4, 8, 12].includes(step)));
+  assert.ok(plan.drumPattern.kick.includes(0));
+  assert.ok(plan.drumPattern.snare.includes(4));
+  assert.ok(plan.drumPattern.snare.includes(12));
+});
