@@ -57,15 +57,20 @@ Do not describe this prototype as a finished professional DAW until the remainin
 The sample-instrument engine loads GeneralUser GS-derived presets through WebAudioFont by Surikov. The app does not redistribute the original SoundFont bank in this repository. Review the [GeneralUser GS license](https://github.com/ROCKNIX/generaluser-gs/blob/main/LICENSE.txt) and [WebAudioFont project](https://github.com/surikov/webaudiofont) before distributing builds. Verify third-party asset terms again before commercial application distribution.
 
 
-## Full generative music model
+## Cloud music generation status
 
-The studio now links to the public ACE-Step 1.5 Hugging Face Space for genuine generative music tasks, including vocal-to-accompaniment workflows where available in the model UI. The workflow is: upload the same vocal in ACE-Step, choose Vocal2BGM, generate and download the backing track, then import that audio into the studio using **Import AI-generated instrumental**. The imported backing becomes a separate audio track for the studio mix and export.
+The studio includes an optional server-side ACE-Step 1.5 connection through the Render bridge. The bridge connects to the public `ACE-Music/Ace-Step-v1.5` Gradio Space and submits the uploaded vocal to its `generation_wrapper` using a cover-style request for instrumental backing.
 
-This is currently a manual model handoff, not a direct API integration. The public Space uses shared free ZeroGPU with daily quotas and queue availability; it is not unlimited or guaranteed to be available. The phone only provides the browser interface; generation runs remotely. The existing on-device beat engine remains available as a fallback. No generated accompaniment is claimed until the user has actually run the model and imported its output.
+A successful connection or a visible generation endpoint does **not** prove that the remote model is ready. A real generation must complete and return a downloadable audio file before the studio can import an instrumental. The public Space is shared infrastructure and may be queued, asleep, rate-limited, or temporarily unable to initialise its model.
 
+In the latest observed failure, the Space returned no audio and reported that its model, VAE, text tokenizer and text encoder were not initialised. This is a remote model-startup problem, not an audio-file parsing problem in the studio. The bridge now reports model initialisation as unverified until a real generation succeeds, and it rejects non-audio responses.
 
-## Direct vocal-to-model generation
+The bridge endpoints are:
 
-The studio now has a server-side bridge route at `POST /v1/generate-accompaniment`. It accepts the lead vocal as a raw audio request body, connects to the public ACE-Step 1.5 Hugging Face Gradio Space with the official `@gradio/client`, discovers a Vocal2BGM/accompaniment endpoint, uploads the vocal, requests generation, retrieves the generated audio and returns it to the browser. The browser then adds the returned audio as an arrangement track automatically.
+- `GET /health` — bridge configuration and active job count.
+- `GET /v1/ace/health` — Space connectivity and API availability only; it does not certify that model weights are loaded.
+- `POST /v1/ace/generate` — submit one vocal and generation instructions.
+- `GET /v1/ace/jobs/:id` — poll generation status.
+- `GET /v1/ace/audio?job=:id` — retrieve the completed audio.
 
-This integration depends on the public Space exposing a discoverable Vocal2BGM endpoint and a free GPU slot. Public Space queues, sleep/wake behavior, rate limits and API changes can make generation unavailable. The bridge limits each client connection to two requests per hour and accepts up to 50 MB of vocal audio. No generated result is promised until the live endpoint has completed an actual test.
+The on-device beat engine remains the available fallback. It creates a tempo-grid arrangement locally and is not a replacement for unrestricted neural music generation. Do not mark cloud generation as working until an actual generated audio file has been downloaded and auditioned.
