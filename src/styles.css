@@ -42,10 +42,10 @@
 @media(max-width:480px){.rack-row{grid-template-columns:64px repeat(16,minmax(19px,1fr));gap:3px;min-width:420px}.rack-step{height:31px}.rack-name{font-size:9px}}
 
 
-/* Simplified one-action recording workflow */
-.studio>.analysis-card:not(.mix-card),.studio>.arrangement-card,.studio>.next-card{display:none!important}
-.record-card .project-session,#playback,#download-link{display:none!important}
-.mix-card #stems-button,.mix-card #stems-download{display:none!important}
+/* Full production workspace: keep advanced DAW controls, project tools and stems accessible. */
+.studio>.analysis-card:not(.mix-card),.studio>.arrangement-card,.studio>.next-card{display:block!important}
+.record-card .project-session,#playback,#download-link{display:block!important}
+.mix-card #stems-button,.mix-card #stems-download{display:block!important}
 .mix-card{display:block!important;margin-top:18px}
 .mix-card audio{display:block}
 .studio{max-width:680px}
