@@ -44,8 +44,8 @@
 
 /* Full production workspace: keep advanced DAW controls, project tools and stems accessible. */
 .studio>.analysis-card:not(.mix-card),.studio>.arrangement-card,.studio>.next-card{display:block!important}
-.record-card .project-session,#playback,#download-link{display:block!important}
-.mix-card #stems-button,.mix-card #stems-download{display:block!important}
+.record-card .project-session{display:block!important}
+.mix-card #stems-button{display:block!important}
 .mix-card{display:block!important;margin-top:18px}
 .mix-card audio{display:block}
 .studio{max-width:680px}
