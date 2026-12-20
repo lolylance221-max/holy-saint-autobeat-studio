@@ -1,4 +1,4 @@
-import { getAfrobeatsChopNotes } from "./accompaniment-patterns.js";
+import { getAfrobeatsChopNotes, getStyleCompNotes } from "./accompaniment-patterns.js";
 // Holy Saint AutoBeat Studio — African groove engine with sample-based instruments.
 // Drum transients remain synthesized; melodic instruments use WebAudioFont sample presets.
 const PLAYER_URL="https://surikov.github.io/webaudiofont/npm/dist/WebAudioFontPlayer.js";
@@ -770,18 +770,8 @@ export class GrooveEngine {
       chord.forEach((note,index)=>this.sample("piano",note,t,1.05,(this.style==="gospel"?.18:.12)*energy));
       if(this.style==="amapiano"&&!intro)this.sample("electricPiano",chord[1]+12,t+.015,.62,.085*energy);
     }
-    if(this.style==="amapiano"&&!intro&&!outro&&!vocalBusy&&[6,14].includes(s)){
-      chord.slice(0,3).forEach(note=>this.sample("electricPiano",note+12,t,.28,.07*energy));
-    }
     if(this.style==="afrobeats"&&!intro&&!outro&&!vocalBusy&&[4,12].includes(s)){
       this.sample("cleanGuitar",chord[(bar+Math.floor(s/4))%3]+12,t,.24,.12*energy);
-    }
-    if(this.style==="highlife"&&!intro&&!outro&&!vocalBusy&&[2,6,10,14].includes(s)){
-      const note=chord[(bar+Math.floor(s/4))%3]+12;
-      this.sample("cleanGuitar",note,t,.26,.24*energy);
-    }
-    if(this.style==="gospel"&&!intro&&!outro&&s===8){
-      chord.forEach(note=>this.sample("organ",note,t,.8,.10*energy));
     }
   }
   playStep(s,t,bar){
@@ -927,6 +917,11 @@ export class GrooveEngine {
     if(this.style==="afrobeats"&&!intro&&!outro){
       for(const hit of getAfrobeatsChopNotes({step:s,bar,seed:this.generationSeed,chord,vocalBusy})){
         this.sample(hit.delay?"guitar":"cleanGuitar",hit.midi,t+(hit.delay||0),hit.delay ? 0.16 : 0.20,(chorus?.17:.12)*energy*hit.velocity);
+      }
+    }
+    if(!intro&&!outro){
+      for(const hit of getStyleCompNotes({style:this.style,step:s,bar,seed:this.generationSeed,chord,vocalBusy})){
+        this.sample(hit.instrument,hit.midi,t+(hit.delay||0),hit.duration,(chorus?.17:.12)*energy*hit.velocity);
       }
     }
     if(this.style==="afrobeats"&&!intro&&!outro&&!vocalBusy&&[0,4,8,12].includes(s)){

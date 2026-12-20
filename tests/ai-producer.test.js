@@ -67,3 +67,23 @@ test("Afrobeats guitar chops use syncopated offbeats and deterministic chord ton
   assert.deepEqual(getAfrobeatsChopNotes({ step: 1, bar: 2, seed: 1, chord }), []);
   assert.deepEqual(getAfrobeatsChopNotes({ step: 6, bar: 2, seed: 1, chord, vocalBusy: true }), []);
 });
+
+
+import { getStyleCompNotes } from "../src/accompaniment-patterns.js";
+
+test("style accompaniment creates distinct, vocal-safe fills", () => {
+  const chord = [60, 64, 67, 71];
+  const highlife = getStyleCompNotes({ style: "highlife", step: 6, bar: 1, chord });
+  assert.equal(highlife.length, 2);
+  assert.deepEqual(highlife.map(note => note.instrument), ["cleanGuitar", "guitar"]);
+  const piano = getStyleCompNotes({ style: "amapiano", step: 14, bar: 2, chord });
+  assert.equal(piano.length, 3);
+  assert.ok(piano.every(note => note.instrument === "electricPiano"));
+  const gospel = getStyleCompNotes({ style: "gospel", step: 6, chord });
+  assert.equal(gospel.length, 3);
+  assert.ok(gospel.every(note => note.instrument === "organ"));
+  for (const style of ["highlife", "amapiano", "gospel"]) {
+    assert.deepEqual(getStyleCompNotes({ style, step: 6, chord, vocalBusy: true }), []);
+  }
+  assert.deepEqual(getStyleCompNotes({ style: "gospel", step: 5, chord }), []);
+});

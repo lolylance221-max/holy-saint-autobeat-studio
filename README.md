@@ -9,7 +9,7 @@ Holy Saint AutoBeat Studio is a browser-first African music production prototype
 - Estimate vocal tempo, pitch centre, key and a coarse monophonic melody contour; show basic chord suggestions inferred from the vocal notes.
 - Create, trim, move and split vocal clips on the timeline.
 - Create MIDI notes in a four-bar, two-octave piano roll; import and export standard MIDI files using sampled GeneralUser GS-derived instrument presets.
-- On-device AI Producer analyses vocal attack density, phrase gaps, tempo and melody range to select a style and generate a vocal-aware drum arrangement for Afrobeats, Amapiano, Highlife and African Gospel.
+- On-device AI Producer analyses vocal attack density, phrase gaps, tempo and melody range to select a style and generate vocal-aware drum and melodic accompaniment patterns for Afrobeats, Amapiano, Highlife and African Gospel.
 - Adjust group mixer levels, mute, solo and pan.
 - Apply automatic vocal processing and experimental scale-based pitch correction.
 - Apply adjustable reverb, delay and low/mid/high EQ controls to the accompaniment mix.
