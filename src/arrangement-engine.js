@@ -1,3 +1,4 @@
+import { getAfrobeatsChopNotes } from "./accompaniment-patterns.js";
 // Holy Saint AutoBeat Studio — African groove engine with sample-based instruments.
 // Drum transients remain synthesized; melodic instruments use WebAudioFont sample presets.
 const PLAYER_URL="https://surikov.github.io/webaudiofont/npm/dist/WebAudioFontPlayer.js";
@@ -922,13 +923,10 @@ export class GrooveEngine {
       if(s===0)this.sample("strings",chord[0]-12,t,1.6,.12*energy);
     }
     // Syncopated guitar chops give the Afrobeats groove a clear offbeat pocket.
-    // They are intentionally omitted during vocal phrases to protect lyric clarity.
-    if(this.style==="afrobeats"&&!intro&&!outro&&!vocalBusy&&[2,6,10,14].includes(s)){
-      const chopIndex=(bar+Math.floor(s/4)+(this.generationSeed%3))%3;
-      const note=chord[chopIndex]+12;
-      this.sample("cleanGuitar",note,t,.20,(chorus?.17:.12)*energy);
-      if(s===14&&(bar+this.generationSeed)%2===0){
-        this.sample("guitar",chord[(chopIndex+1)%3]+19,t+.012,.16,.075*energy);
+    // The helper is deterministic and leaves space whenever the singer is active.
+    if(this.style==="afrobeats"&&!intro&&!outro){
+      for(const hit of getAfrobeatsChopNotes({step:s,bar,seed:this.generationSeed,chord,vocalBusy})){
+        this.sample(hit.delay?"guitar":"cleanGuitar",hit.midi,t+(hit.delay||0),hit.delay?.16:.20,(chorus?.17:.12)*energy*hit.velocity);
       }
     }
     if(this.style==="afrobeats"&&!intro&&!outro&&!vocalBusy&&[0,4,8,12].includes(s)){
