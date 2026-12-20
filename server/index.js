@@ -69,12 +69,15 @@ async function runAceGeneration(job, input) {
     // Gradio output ordering can change with Space UI versions; scan every output.
     const audioRef = findAudioRef(resultData);
     if (!audioRef) {
+      const outputIds = dependency.outputs || [];
       const shape = resultData.map((item, index) => {
-        if (item == null) return index + ":null";
-        if (typeof item === "string") return index + ":string";
-        if (Array.isArray(item)) return index + ":array(" + item.length + ")";
-        if (typeof item === "object") return index + ":object(" + Object.keys(item).slice(0, 12).join(",") + ")";
-        return index + ":" + typeof item;
+        const component = components.get(outputIds[index]);
+        const label = component?.props?.label || component?.props?.name || component?.type || "output";
+        if (item == null) return index + "[" + label + "]:null";
+        if (typeof item === "string") return index + "[" + label + "]:string(" + item.slice(0, 180).replace(/\\s+/g, " ") + ")";
+        if (Array.isArray(item)) return index + "[" + label + "]:array(" + item.length + ")";
+        if (typeof item === "object") return index + "[" + label + "]:object(type=" + (item.__type__ || "none") + ";keys=" + Object.keys(item).slice(0, 12).join(",") + ")";
+        return index + "[" + label + "]:" + typeof item;
       }).join("; ");
       throw new Error("ACE-Step returned " + resultData.length + " outputs but no downloadable audio path was found. Output shape: " + (shape || "empty response"));
     }
