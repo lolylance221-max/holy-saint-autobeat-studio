@@ -73,10 +73,21 @@ async function runAceGeneration(job, input) {
     job.status = "generating";
     const result = await app.predict("/generation_wrapper", values);
     const resultData = Array.isArray(result?.data) ? result.data : [];
-    // Gradio output ordering can change with Space UI versions; scan every output.
-    const audioRef = findAudioRef(resultData);
+    // Prefer outputs explicitly labelled as generated audio/music before scanning
+    // all outputs. This avoids mistaking a preview image or diagnostic URL for audio.
+    const outputIds = dependency.outputs || [];
+    const audioOutputIndexes = resultData.map((item, index) => {
+      const component = components.get(outputIds[index]);
+      const label = String(component?.props?.label || component?.props?.name || component?.type || "");
+      return /audio|music|sound|wav|mp3/i.test(label) ? index : -1;
+    }).filter(index => index >= 0);
+    let audioRef = null;
+    for (const index of audioOutputIndexes) {
+      audioRef = findAudioRef(resultData[index]);
+      if (audioRef) break;
+    }
+    if (!audioRef) audioRef = findAudioRef(resultData);
     if (!audioRef) {
-      const outputIds = dependency.outputs || [];
       const shape = resultData.map((item, index) => {
         const component = components.get(outputIds[index]);
         const label = component?.props?.label || component?.props?.name || component?.type || "output";
@@ -95,8 +106,15 @@ async function runAceGeneration(job, input) {
     job.status = "downloading";
     const response = await fetch(audioUrl, { signal: AbortSignal.timeout(120000) });
     if (!response.ok) throw new Error("ACE-Step audio download failed (HTTP " + response.status + ").");
+    const downloadedType = String(response.headers.get("content-type") || "").toLowerCase();
+    if (downloadedType && !downloadedType.startsWith("audio/") && !downloadedType.includes("octet-stream")) {
+      throw new Error("ACE-Step returned a non-audio file (" + downloadedType.split(";")[0] + ").");
+    }
+    const declaredAudioLength = Number(response.headers.get("content-length") || 0);
+    if (declaredAudioLength > 100 * 1024 * 1024) throw new Error("ACE-Step audio exceeds the 100 MB download limit.");
     const output = Buffer.from(await response.arrayBuffer());
     if (!output.length) throw new Error("ACE-Step returned an empty audio file.");
+    if (output.length > 100 * 1024 * 1024) throw new Error("ACE-Step audio exceeds the 100 MB download limit.");
     job.audio = output;
     job.contentType = response.headers.get("content-type") || "audio/mpeg";
     job.status = "succeeded";
@@ -224,8 +242,19 @@ function openApiDocument(baseUrl) {
                       type: "array",
                       minItems: 1,
                       maxItems: 1,
-                      items: { type: "string" },
-                      description: "The user's attached singing/vocal audio file from this ChatGPT conversation. Pass the file reference objects provided by ChatGPT without modifying them."
+                      items: {
+                        type: "object",
+                        properties: {
+                          download_link: { type: "string", format: "uri" },
+                          download_url: { type: "string", format: "uri" },
+                          mime_type: { type: "string" },
+                          name: { type: "string" },
+                          file_name: { type: "string" }
+                        },
+                        anyOf: [{ required: ["download_link"] }, { required: ["download_url"] }],
+                        additionalProperties: true
+                      },
+                      description: "The user's attached singing/vocal audio file reference. Pass the reference object provided by ChatGPT without modifying it."
                     }
                   },
                   required: ["openaiFileIdRefs"]
@@ -270,7 +299,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", baseUrl);
 
   if (req.method === "GET" && url.pathname === "/health") {
-    return json(res, 200, { ok: true, service: "holy-saint-autobeat-bridge", activeJobs: jobs.size, configured: Boolean(API_TOKEN) });
+    return json(res, 200, { ok: true, service: "holy-saint-autobeat-bridge", activeJobs: jobs.size + [...aceJobs.values()].filter(item => ["queued", "connecting", "generating", "downloading"].includes(item.status)).length, configured: Boolean(API_TOKEN), aceProviderConfigured: Boolean(ACE_SPACE_ID && ACE_SPACE_HOST), hfTokenConfigured: Boolean(process.env.HF_TOKEN) });
   }
   if (req.method === "GET" && url.pathname === "/openapi.json") {
     return json(res, 200, openApiDocument(baseUrl));
@@ -284,7 +313,8 @@ const server = http.createServer(async (req, res) => {
         provider: "ACE-Step 1.5",
         spaceId: ACE_SPACE_ID,
         spaceHost: ACE_SPACE_HOST,
-        initialization: "lazy Turbo model",
+        modelInitialization: "not_verified",
+        modelInitializationNote: "The Space config confirms API connectivity only. A successful generation is required to verify that model weights and encoders are loaded.",
         hfTokenConfigured: Boolean(process.env.HF_TOKEN),
         spaceConnected: true,
         generationEndpointAvailable: hasGeneration
